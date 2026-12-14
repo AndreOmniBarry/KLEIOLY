@@ -1,0 +1,8 @@
+# Prototype-only dependencies (not part of the uv workspace). Licenses: docs/phase0/01-research-brief.md §2.
+# torch is not pinned here: use the build Colab/Kaggle ships, or `pip install torch` locally.
+rfdetr==1.13.2
+transformers==5.27.1
+opencv-python-headless==5.1.0.95
+supervision==0.33.3
+scipy>=1.14
+pillow>=10

@@ -1,0 +1,379 @@
+"""Stage 2: tracking, rim/ball fusion, shot attempt + make/miss + shooter, annotated video, events.
+
+Image-space baseline for a handheld clip (no court calibration possible). Every output is
+uncertified and marked for review; this is a demonstration of the pipeline, not a measured result.
+"""
+
+from __future__ import annotations
+
+import itertools
+import json
+import sys
+import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+
+import cv2
+import numpy as np
+import supervision as sv
+from scipy.optimize import linear_sum_assignment
+
+from kleioly_schema import Event
+
+DETS, SRC, OUT_VIDEO, OUT_EVENTS = sys.argv[1:5]
+
+with open(DETS) as _fh:
+    data = json.load(_fh)
+frames = data["frames"]
+fps = data["src_fps"] / data["step"]
+N = len(frames)
+
+# ---------------- rim track (keyframes -> per-frame, linear interpolation) ----------------
+
+
+def rim_from_keyframe(hoops: list, prev: np.ndarray | None) -> np.ndarray | None:
+    hoop = [h for h in hoops if h[5] == "basketball hoop" and h[4] >= 0.25]
+    rims = [h for h in hoops if h[5] == "basketball rim" and h[4] >= 0.12]
+    if not hoop:
+        return None
+    if prev is not None:  # temporal consistency: prefer the hoop near the previous rim
+        pc = np.array([(prev[0] + prev[2]) / 2, prev[1]])
+        hoop.sort(key=lambda h: -h[4] + 0.002 * np.hypot((h[0] + h[2]) / 2 - pc[0], h[1] - pc[1]))
+    else:
+        hoop.sort(key=lambda h: -h[4])
+    hx1, hy1, hx2, hy2 = hoop[0][:4]
+    hh = hy2 - hy1
+    # Rim = a 'rim' box that sits in the top half of the hoop box; else the hoop's top 35 %.
+    for r in sorted(rims, key=lambda r: -r[4]):
+        cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
+        if hx1 <= cx <= hx2 and hy1 - 0.1 * hh <= cy <= hy1 + 0.5 * hh:
+            return np.array([max(r[0], hx1), r[1], min(r[2], hx2), min(r[3], hy1 + 0.45 * hh)])
+    return np.array([hx1, hy1, hx2, hy1 + 0.35 * hh])
+
+
+keys: dict[int, np.ndarray] = {}
+prev = None
+for i, f in enumerate(frames):
+    if f["hoops"] is not None:
+        r = rim_from_keyframe(f["hoops"], prev)
+        if r is not None:
+            keys[i] = r
+            prev = r
+rim = np.full((N, 4), np.nan)
+kidx = sorted(keys)
+max_gap = int(1.5 * fps)
+for a, b in zip(kidx, [*kidx[1:], None], strict=False):
+    rim[a] = keys[a]
+    if b is not None and b - a <= max_gap:
+        for j in range(a + 1, b):
+            w = (j - a) / (b - a)
+            rim[j] = (1 - w) * keys[a] + w * keys[b]
+
+# ---------------- ball track (gated selection + short-gap interpolation) ----------------
+H = data["height"]
+
+
+def _iou1(a: list, b: list) -> float:
+    ix = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
+    iy = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    inter = ix * iy
+    return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter + 1e-9)
+
+
+# Drop static low-confidence "balls" (printed logos on the backboard/banner): a real ball in play
+# does not sit in the same image box for 6+ frames at low confidence.
+for i, f in enumerate(frames):
+    keep = []
+    for b in f["balls"]:
+        if b[4] < 0.5:
+            same = sum(
+                any(_iou1(b, o) > 0.8 for o in frames[j]["balls"])
+                for j in range(max(0, i - 6), min(N, i + 7))
+                if j != i
+            )
+            if same >= 5:
+                continue
+        keep.append(b)
+    f["balls"] = keep
+ball = np.full((N, 3), np.nan)  # cx, cy, conf
+last = None
+for i, f in enumerate(frames):
+    cands = [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[4]) for b in f["balls"]]
+    if not cands:
+        continue
+    if last is not None and i - last[2] <= 10:
+        gate = 0.08 * H * (i - last[2])
+        near = [c for c in cands if np.hypot(c[0] - last[0], c[1] - last[1]) <= gate]
+        cands = near or ([max(cands, key=lambda c: c[2])] if max(c[2] for c in cands) > 0.6 else [])
+    if not cands:
+        continue
+    best = max(cands, key=lambda c: c[2])
+    ball[i] = best
+    last = (best[0], best[1], i)
+seen = np.where(~np.isnan(ball[:, 0]))[0]
+for a, b in itertools.pairwise(seen):
+    if 1 < b - a <= 6:
+        for j in range(a + 1, b):
+            w = (j - a) / (b - a)
+            ball[j, :2] = (1 - w) * ball[a, :2] + w * ball[b, :2]
+            ball[j, 2] = 0.0  # interpolated
+
+# ---------------- player tracks ----------------
+
+
+def iou(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    x1 = np.maximum(a[:, None, 0], b[None, :, 0])
+    y1 = np.maximum(a[:, None, 1], b[None, :, 1])
+    x2 = np.minimum(a[:, None, 2], b[None, :, 2])
+    y2 = np.minimum(a[:, None, 3], b[None, :, 3])
+    inter = np.clip(x2 - x1, 0, None) * np.clip(y2 - y1, 0, None)
+    aa = (a[:, 2] - a[:, 0]) * (a[:, 3] - a[:, 1])
+    bb = (b[:, 2] - b[:, 0]) * (b[:, 3] - b[:, 1])
+    return inter / (aa[:, None] + bb[None, :] - inter + 1e-9)
+
+
+class Track:
+    def __init__(self, tid: int, box: np.ndarray, k: int) -> None:
+        self.tid, self.box, self.last, self.hits = tid, box, k, 1
+
+
+live: list[Track] = []
+next_id = 1
+max_age = int(1.0 * fps)
+tracks: list[sv.Detections] = []
+for k, f in enumerate(frames):
+    p = np.array(f["persons"], dtype=float).reshape(-1, 5)
+    p = p[p[:, 4] >= 0.35]
+    live = [t for t in live if k - t.last <= max_age]
+    assigned: dict[int, int] = {}
+    if live and len(p):
+        m = iou(np.array([t.box for t in live]), p[:, :4])
+        r, c = linear_sum_assignment(-m)
+        for ri, ci in zip(r, c, strict=True):
+            if m[ri, ci] >= 0.25:
+                assigned[ci] = ri
+    out_boxes, out_ids = [], []
+    for j in range(len(p)):
+        if j in assigned:
+            t = live[assigned[j]]
+            t.box, t.last, t.hits = p[j, :4], k, t.hits + 1
+        else:
+            t = Track(next_id, p[j, :4], k)
+            next_id += 1
+            live.append(t)
+        if t.hits >= 2:
+            out_boxes.append(p[j, :4])
+            out_ids.append(t.tid)
+    xy = np.array(out_boxes, dtype=float).reshape(-1, 4)
+    tracks.append(sv.Detections(xyxy=xy, tracker_id=np.array(out_ids, dtype=int)))
+
+# ---------------- shot events ----------------
+
+
+@dataclass
+class Shot:
+    start: int
+    end: int = -1
+    made: bool | None = None
+    shooter: int | None = None
+    reasons: list[str] = field(default_factory=list)
+
+
+def rel(i: int) -> tuple[float, float, float] | None:
+    """Ball position relative to rim: (dx, dy) in rim widths; positive dy is below the rim top."""
+    if np.isnan(rim[i, 0]) or np.isnan(ball[i, 0]):
+        return None
+    w = rim[i, 2] - rim[i, 0]
+    cx = (rim[i, 0] + rim[i, 2]) / 2
+    return (ball[i, 0] - cx) / w, (ball[i, 1] - rim[i, 1]) / w, w
+
+
+def holder(i: int) -> int | None:
+    """Track id whose upper body contains the ball at frame i."""
+    if np.isnan(ball[i, 0]) or len(tracks[i]) == 0:
+        return None
+    bx, by = ball[i, :2]
+    best, best_d = None, 1e9
+    for (x1, y1, x2, y2), tid in zip(tracks[i].xyxy, tracks[i].tracker_id, strict=True):
+        pad = 0.25 * (x2 - x1)
+        if x1 - pad <= bx <= x2 + pad and y1 - 0.15 * (y2 - y1) <= by <= y1 + 0.6 * (y2 - y1):
+            d = abs(bx - (x1 + x2) / 2)
+            if d < best_d:
+                best, best_d = int(tid), d
+    return best
+
+
+shots: list[Shot] = []
+i, cooldown = 0, int(1.0 * fps)
+while i < N:
+    r = rel(i)
+    if r and r[1] < -0.3 and abs(r[0]) < 2.5:  # ball above the rim, near it horizontally
+        s = Shot(start=i)
+        # Shooter: last holder within 2.5 s before the ball went up.
+        for j in range(i, max(0, i - int(2.5 * fps)), -1):
+            h = holder(j)
+            if h is not None:
+                s.shooter = h
+                break
+        if s.shooter is None:
+            s.reasons.append("shooter_not_seen")
+        # Resolve within 3 s: a make is a downward pass through the rim's horizontal span.
+        above_inside, last_above = False, i
+        for j in range(i, min(N, i + int(3 * fps))):
+            rj = rel(j)
+            if rj is None:
+                continue
+            dx, dy, _ = rj
+            if dy < 0 and abs(dx) < 0.6:
+                above_inside, last_above = True, j
+            if above_inside and dy > 0.6 and abs(dx) < 0.8 and j - last_above <= int(0.6 * fps):
+                s.made, s.end = True, j
+                break
+            if abs(dx) > 3.0 or (dy > 2.0 and not (above_inside and abs(dx) < 0.8)):
+                s.made, s.end = False, j
+                break
+        if s.made is None:
+            s.made, s.end = False, min(N - 1, i + int(3 * fps))
+            s.reasons.append("outcome_unresolved")
+        shots.append(s)
+        i = s.end + cooldown
+        continue
+    i += 1
+
+# ---------------- events in the KLEIOLY schema ----------------
+game_id, session_id = uuid.uuid4(), uuid.uuid4()
+t0 = datetime(2026, 12, 14, tzinfo=UTC)
+participants: dict[int, uuid.UUID] = {}
+events = []
+for n, s in enumerate(shots):
+    pid = participants.setdefault(s.shooter, uuid.uuid4()) if s.shooter is not None else None
+    reasons = ["occluded_release"] if "shooter_not_seen" in s.reasons else []
+    ev = Event.model_validate(
+        {
+            "event_id": str(uuid.uuid4()),
+            "game_id": str(game_id),
+            "seq": n,
+            "event_type": "shot_attempt",
+            "outcome": {"made": s.made, "tracker_id": s.shooter},
+            "participant_id": str(pid) if pid else None,
+            "game_time": {"period": 1, "clock_ms": 0},
+            "wall_time": {
+                "capture_ts": (t0 + timedelta(seconds=frames[s.start]["t"])).isoformat(),
+                "session_id": str(session_id),
+                "frame_index": frames[s.start]["frame"],
+            },
+            "confidence": {"overall": 0.5},
+            "source": "auto",
+            "status": "needs_review",
+            "actor": {"kind": "model", "id": "demo-baseline-0.1"},
+            "model_versions": {
+                "detector": "rfdetr-medium-coco",
+                "rim": "owlv2-base-zero-shot",
+                "tracker": "iou-hungarian-0.1",
+                "shot_logic": "image-space-0.1",
+            },
+            "rule_set": {"id": "fiba", "version": "2024.1"},
+            "identity_regime": "mixed",
+            "certification": "uncertified",
+            "video_ref": {"segment_seq_range": [frames[s.start]["frame"], frames[s.end]["frame"]]},
+            "review_reasons": [*reasons, "unbound_identity"],
+        }
+    )
+    events.append(ev.to_json_dict())
+with open(OUT_EVENTS, "w") as _fh:
+    json.dump({"shots": [s.__dict__ for s in shots], "events": events}, _fh, indent=1)
+
+# ---------------- render ----------------
+_names: dict[int, int] = {}
+
+
+def disp(tid: int) -> int:
+    """Sequential label per track. Tracks restart at camera cuts: no re-identification yet."""
+    return _names.setdefault(tid, len(_names) + 1)
+
+
+cap = cv2.VideoCapture(SRC)
+W0, H0 = data["width"], data["height"]
+scale = 720 / W0
+size = (720, int(H0 * scale) // 2 * 2)
+vw = cv2.VideoWriter(OUT_VIDEO, cv2.VideoWriter_fourcc(*"mp4v"), fps, size)
+palette = sv.ColorPalette.DEFAULT
+trail: list[tuple[int, int]] = []
+banner_until, banner = -1, ""
+idx = k = 0
+made = att = 0
+while True:
+    ok, img = cap.read()
+    if not ok:
+        break
+    if idx % data["step"]:
+        idx += 1
+        continue
+    for s in shots:
+        if s.end == k:
+            att += 1
+            made += int(bool(s.made))
+            banner = f"SHOT {'MADE' if s.made else 'MISSED'}" + (
+                "" if s.shooter is not None else " (shooter unclear)"
+            )
+            banner_until = k + int(2 * fps)
+    shooting = {
+        s.shooter for s in shots if s.shooter is not None and s.start - int(1.2 * fps) <= k <= s.end
+    }
+    for (x1, y1, x2, y2), tid in zip(tracks[k].xyxy, tracks[k].tracker_id, strict=True):
+        c = (200, 200, 200)
+        th = 2
+        if int(tid) in shooting:
+            c, th = (60, 220, 60), 8
+            cv2.putText(
+                img, "SHOOTER", (int(x1), int(y1) - 50), cv2.FONT_HERSHEY_SIMPLEX, 1.4, c, 4
+            )
+        cv2.rectangle(img, (int(x1), int(y1)), (int(x2), int(y2)), c, th)
+    if not np.isnan(rim[k, 0]):
+        x1, y1, x2, y2 = rim[k].astype(int)
+        cv2.rectangle(img, (x1, y1), (x2, y2), (0, 255, 255), 3)
+        cv2.putText(
+            img, "RIM", (x1, max(30, y1 - 8)), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 255, 255), 3
+        )
+    if not np.isnan(ball[k, 0]):
+        trail.append((int(ball[k, 0]), int(ball[k, 1])))
+    trail = trail[-15:]
+    for a, b in itertools.pairwise(trail):
+        cv2.line(img, a, b, (0, 140, 255), 4)
+    if trail and not np.isnan(ball[k, 0]):
+        cv2.circle(img, trail[-1], 22, (0, 140, 255), 4)
+    img = cv2.resize(img, size)
+    cv2.rectangle(img, (0, 0), (size[0], 70), (20, 20, 20), -1)
+    pct = f"{100 * made / att:.0f}%" if att else "-"
+    cv2.putText(
+        img,
+        f"SHOTS {att}   MADE {made}   FG {pct}",
+        (14, 48),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        1.2,
+        (255, 255, 255),
+        3,
+    )
+    cv2.putText(
+        img,
+        "KLEIOLY demo - auto, uncertified",
+        (14, size[1] - 18),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.7,
+        (255, 255, 255),
+        2,
+    )
+    if k <= banner_until:
+        col = (60, 200, 60) if "MADE" in banner else (60, 60, 230)
+        cv2.rectangle(img, (0, 80), (size[0], 140), col, -1)
+        cv2.putText(img, banner, (14, 122), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (255, 255, 255), 3)
+    vw.write(img)
+    idx += 1
+    k += 1
+vw.release()
+rim_cov, ball_cov = np.mean(~np.isnan(rim[:, 0])), np.mean(~np.isnan(ball[:, 0]))
+print(f"frames={N} rim_coverage={rim_cov:.2f} ball_coverage={ball_cov:.2f}")
+for s in shots:
+    who = f"P{disp(s.shooter)}" if s.shooter is not None else "unclear"
+    t_a, t_b = frames[s.start]["t"], frames[s.end]["t"]
+    print(f"shot t={t_a:.1f}s->{t_b:.1f}s made={s.made} shooter={who} {s.reasons}")

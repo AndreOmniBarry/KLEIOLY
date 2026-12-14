@@ -62,6 +62,11 @@ distributed apps, non-commercial, NDA).
 | numpy, scipy, statsmodels | BSD-3-Clause (scipy wheels bundle libgfortran under GPL-3.0 WITH GCC runtime exception, which is permitted) | ✅ | Runtime: stats; statsmodels is test-only, as an independent reference |
 | hypothesis | MPL-2.0 | ✅ | Dev only: property tests |
 | pytest, pytest-cov, ruff, mypy, pip-licenses | MIT (coverage: Apache-2.0) | ✅ | Dev only. Full register: tools/licenses.yaml |
+| OWLv2 `google/owlv2-base-patch16-ensemble` weights (via transformers) | Apache-2.0 (HF model card, read 2026-12-14) | ✅ | Prototype only (prototypes/shot_demo): zero-shot hoop/rim. Weights trained on web image-text data; §3 applies. |
+| transformers 5.27.1 | Apache-2.0 | ✅ | Prototype only. |
+| torch | BSD-3-Clause-style (package metadata lists Apache-2.0, BSD, MIT, Zlib components) | ✅ | Prototype only. |
+| opencv-python-headless 5.1.0.95 | Apache-2.0 (wheel bundles FFmpeg under LGPL-2.1, dynamically linked) | ✅ | Prototype only. Re-check before shipping in an app. |
+| ffmpeg CLI | LGPL-2.1+/GPL depending on build | ⚠️ | Used as an external tool for re-encoding only; never linked or shipped. |
 
 ## 3. Pretrained-weights provenance (a quieter risk)
 
