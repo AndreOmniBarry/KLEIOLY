@@ -1,0 +1,93 @@
+# Pre-registered certification thresholds, version 1 (docs/phase0/08-certification.md §4).
+# Changing a value requires a reviewed PR merged BEFORE the candidate is evaluated (doc 07 §6).
+# n_* count ground-truth events in the frozen test set for the combination being decided.
+# Attribution thresholds here are for the numbered regime; unnumbered regimes use
+# certification-v1-unnumbered.yaml once written (doc 08 table, right-hand attribution column).
+version: 1
+registered: 2026-12-14
+event_types:
+  - event_type: shot_attempt
+    rates:
+      - {metric: precision, minimum: 0.97}
+      - {metric: recall, minimum: 0.95}
+      - {metric: outcome_accuracy, minimum: 0.98}
+      - {metric: attribution_accuracy, minimum: 0.95}
+    errors:
+      - {metric: timing_error_s, max_median: 0.3}
+      - {metric: location_error_m, max_median: 0.5}
+    n_provisional: 100
+    n_certified: 500
+  - event_type: free_throw
+    rates:
+      - {metric: precision, minimum: 0.98}
+      - {metric: recall, minimum: 0.97}
+      - {metric: outcome_accuracy, minimum: 0.98}
+      - {metric: attribution_accuracy, minimum: 0.97}
+    errors:
+      - {metric: timing_error_s, max_median: 0.5}
+    n_provisional: 60
+    n_certified: 300
+  - event_type: rebound
+    rates:
+      - {metric: precision, minimum: 0.93}
+      - {metric: recall, minimum: 0.90}
+      - {metric: outcome_accuracy, minimum: 0.95}
+      - {metric: attribution_accuracy, minimum: 0.90}
+    errors:
+      - {metric: timing_error_s, max_median: 0.5}
+    n_provisional: 80
+    n_certified: 400
+  - event_type: assist
+    rates:
+      - {metric: precision, minimum: 0.85}
+      - {metric: recall, minimum: 0.80}
+      - {metric: attribution_accuracy, minimum: 0.90}
+    errors:
+      - {metric: timing_error_s, max_median: 1.0}
+    n_provisional: 60
+    n_certified: 300
+  - event_type: turnover
+    rates:
+      - {metric: precision, minimum: 0.85}
+      - {metric: recall, minimum: 0.80}
+      - {metric: outcome_accuracy, minimum: 0.80}
+      - {metric: attribution_accuracy, minimum: 0.90}
+    errors:
+      - {metric: timing_error_s, max_median: 0.5}
+    n_provisional: 60
+    n_certified: 300
+  - event_type: steal
+    rates:
+      - {metric: precision, minimum: 0.90}
+      - {metric: recall, minimum: 0.75}
+      - {metric: attribution_accuracy, minimum: 0.90}
+    errors:
+      - {metric: timing_error_s, max_median: 0.5}
+    n_provisional: 80
+    n_certified: 400
+  - event_type: block
+    rates:
+      - {metric: precision, minimum: 0.90}
+      - {metric: recall, minimum: 0.75}
+      - {metric: attribution_accuracy, minimum: 0.90}
+    errors:
+      - {metric: timing_error_s, max_median: 0.3}
+    n_provisional: 80
+    n_certified: 400
+  - event_type: foul
+    rates:
+      - {metric: precision, minimum: 0.95}
+      - {metric: recall, minimum: 0.90}
+    errors:
+      - {metric: timing_error_s, max_median: 0.5}
+    n_provisional: 60
+    n_certified: 300
+  - event_type: substitution
+    rates:
+      - {metric: precision, minimum: 0.95}
+      - {metric: recall, minimum: 0.95}
+      - {metric: attribution_accuracy, minimum: 0.95}
+    errors:
+      - {metric: timing_error_s, max_median: 5.0}
+    n_provisional: 40
+    n_certified: 200

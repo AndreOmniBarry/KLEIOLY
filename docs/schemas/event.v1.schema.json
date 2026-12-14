@@ -4,95 +4,381 @@
   "title": "KLEIOLY game event v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["event_id", "game_id", "seq", "event_type", "game_time", "wall_time", "confidence", "source", "status", "actor", "rule_set", "identity_regime", "certification"],
+  "required": [
+    "event_id",
+    "game_id",
+    "seq",
+    "event_type",
+    "game_time",
+    "wall_time",
+    "confidence",
+    "source",
+    "status",
+    "actor",
+    "rule_set",
+    "identity_regime",
+    "certification"
+  ],
   "properties": {
-    "event_id": {"type": "string", "format": "uuid"},
-    "game_id": {"type": "string", "format": "uuid"},
-    "seq": {"type": "integer", "minimum": 0},
-    "event_type": {"enum": ["shot_attempt", "rebound", "assist", "turnover", "steal", "block", "foul", "free_throw", "substitution", "timeout", "period_start", "period_end", "jump_ball", "violation", "identity_binding"]},
-    "outcome": {"type": "object"},
-    "participant_id": {"type": ["string", "null"], "format": "uuid"},
-    "player_id": {"type": ["string", "null"], "format": "uuid"},
-    "team_side": {"enum": ["A", "B", null]},
+    "event_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "game_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "event_type": {
+      "enum": [
+        "shot_attempt",
+        "rebound",
+        "assist",
+        "turnover",
+        "steal",
+        "block",
+        "foul",
+        "free_throw",
+        "substitution",
+        "timeout",
+        "period_start",
+        "period_end",
+        "jump_ball",
+        "violation",
+        "identity_binding"
+      ]
+    },
+    "outcome": {
+      "type": "object"
+    },
+    "participant_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "player_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "team_side": {
+      "enum": [
+        "A",
+        "B",
+        null
+      ]
+    },
     "related": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["participant_id", "role"],
+        "required": [
+          "participant_id",
+          "role"
+        ],
         "properties": {
-          "participant_id": {"type": "string", "format": "uuid"},
-          "role": {"enum": ["assister", "blocker", "stealer", "fouled_by", "fouled", "rebounded_from", "sub_in", "sub_out", "shooter"]}
+          "participant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "enum": [
+              "assister",
+              "blocker",
+              "stealer",
+              "fouled_by",
+              "fouled",
+              "rebounded_from",
+              "sub_in",
+              "sub_out",
+              "shooter"
+            ]
+          }
         }
       }
     },
     "game_time": {
       "type": "object",
-      "required": ["period", "clock_ms"],
+      "required": [
+        "period",
+        "clock_ms"
+      ],
       "properties": {
-        "period": {"type": "integer", "minimum": 1},
-        "clock_ms": {"type": "integer", "minimum": 0},
-        "shot_clock_ms": {"type": ["integer", "null"], "minimum": 0}
+        "period": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "clock_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "shot_clock_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
       }
     },
     "wall_time": {
       "type": "object",
-      "required": ["capture_ts", "session_id"],
+      "required": [
+        "capture_ts",
+        "session_id"
+      ],
       "properties": {
-        "capture_ts": {"type": "string", "format": "date-time"},
-        "frame_index": {"type": "integer", "minimum": 0},
-        "session_id": {"type": "string", "format": "uuid"}
+        "capture_ts": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "frame_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "session_id": {
+          "type": "string",
+          "format": "uuid"
+        }
       }
     },
     "court_xy": {
-      "type": ["object", "null"],
-      "required": ["x_m", "y_m", "sigma_m"],
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "x_m",
+        "y_m",
+        "sigma_m"
+      ],
       "properties": {
-        "x_m": {"type": "number", "minimum": -16, "maximum": 16},
-        "y_m": {"type": "number", "minimum": -9, "maximum": 9},
-        "sigma_m": {"type": "number", "minimum": 0}
+        "x_m": {
+          "type": "number",
+          "minimum": -16,
+          "maximum": 16
+        },
+        "y_m": {
+          "type": "number",
+          "minimum": -9,
+          "maximum": 9
+        },
+        "sigma_m": {
+          "type": "number",
+          "minimum": 0
+        }
       }
     },
     "confidence": {
       "type": "object",
-      "required": ["overall"],
+      "required": [
+        "overall"
+      ],
       "properties": {
-        "detection": {"type": "number", "minimum": 0, "maximum": 1},
-        "outcome": {"type": "number", "minimum": 0, "maximum": 1},
-        "attribution": {"type": "number", "minimum": 0, "maximum": 1},
-        "location": {"type": "number", "minimum": 0, "maximum": 1},
-        "overall": {"type": "number", "minimum": 0, "maximum": 1}
+        "detection": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "outcome": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "attribution": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "location": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "overall": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
       }
     },
-    "source": {"enum": ["auto", "human", "corrected"]},
-    "status": {"enum": ["pending", "confirmed", "needs_review", "rejected"]},
-    "supersedes": {"type": ["string", "null"], "format": "uuid"},
+    "source": {
+      "enum": [
+        "auto",
+        "human",
+        "corrected"
+      ]
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "confirmed",
+        "needs_review",
+        "rejected"
+      ]
+    },
+    "supersedes": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
     "actor": {
       "type": "object",
-      "required": ["kind", "id"],
-      "properties": {"kind": {"enum": ["model", "user"]}, "id": {"type": "string"}}
-    },
-    "model_versions": {"type": "object", "additionalProperties": {"type": "string"}},
-    "rule_set": {
-      "type": "object",
-      "required": ["id", "version"],
-      "properties": {"id": {"enum": ["fiba", "ncaa_m", "ncaa_w", "nba", "fiba_3x3"]}, "version": {"type": "string"}}
-    },
-    "identity_regime": {"enum": ["numbered", "colour_only", "shirts_skins", "pinnies", "mixed"]},
-    "certification": {"enum": ["certified", "provisional", "uncertified"]},
-    "video_ref": {
-      "type": ["object", "null"],
+      "required": [
+        "kind",
+        "id"
+      ],
       "properties": {
-        "clip_id": {"type": ["string", "null"], "format": "uuid"},
-        "segment_seq_range": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2},
-        "t_in": {"type": "string", "format": "date-time"},
-        "t_out": {"type": "string", "format": "date-time"}
+        "kind": {
+          "enum": [
+            "model",
+            "user"
+          ]
+        },
+        "id": {
+          "type": "string"
+        }
       }
     },
-    "review_reasons": {"type": "array", "items": {"enum": ["foot_on_line", "contact", "deflection", "tip", "low_attribution", "id_switch_risk", "simultaneous_possession", "occluded_release", "unbound_identity", "out_of_frame"]}},
-    "evidence": {"type": "object"}
+    "model_versions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "rule_set": {
+      "type": "object",
+      "required": [
+        "id",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "enum": [
+            "fiba",
+            "ncaa_m",
+            "ncaa_w",
+            "nba",
+            "fiba_3x3"
+          ]
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "identity_regime": {
+      "enum": [
+        "numbered",
+        "colour_only",
+        "shirts_skins",
+        "pinnies",
+        "mixed"
+      ]
+    },
+    "certification": {
+      "enum": [
+        "certified",
+        "provisional",
+        "uncertified"
+      ]
+    },
+    "video_ref": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "clip_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "segment_seq_range": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "t_in": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "t_out": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "review_reasons": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "foot_on_line",
+          "contact",
+          "deflection",
+          "tip",
+          "low_attribution",
+          "id_switch_risk",
+          "simultaneous_possession",
+          "occluded_release",
+          "unbound_identity",
+          "out_of_frame"
+        ]
+      }
+    },
+    "evidence": {
+      "type": "object"
+    }
   },
   "allOf": [
-    {"if": {"properties": {"source": {"const": "auto"}}}, "then": {"required": ["model_versions", "video_ref"]}},
-    {"if": {"properties": {"source": {"const": "corrected"}}}, "then": {"required": ["supersedes"]}}
-  ]
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "const": "auto"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "model_versions",
+          "video_ref"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "source": {
+            "const": "corrected"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "supersedes"
+        ]
+      }
+    }
+  ],
+  "dependentRequired": {
+    "player_id": [
+      "participant_id"
+    ]
+  },
+  "$comment": "Structural contract. Semantic rules that JSON Schema cannot express (no self-supersession, ordered video ranges) are enforced by kleioly_schema.Event and must be mirrored by every client."
 }

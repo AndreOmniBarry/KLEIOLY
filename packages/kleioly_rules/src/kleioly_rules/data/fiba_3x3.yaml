@@ -1,0 +1,31 @@
+id: fiba_3x3
+version: "2024.1"
+title: FIBA 3x3 Rules of the Game
+players_on_court: 3
+court:
+  length_m: {value: 11.0, status: secondary, source: S7}  # half court
+  width_m: {value: 15.0, status: secondary, source: S7}
+  basket_center_from_endline_m: {value: 1.575, status: unverified}
+  three_point_arc_radius_m: {value: 6.75, status: unverified}  # the 1-point/2-point arc
+  three_point_corner_distance_m: {value: 6.60, status: unverified}
+scoring:
+  inside_arc_points: {value: 1, status: secondary, source: S7}
+  outside_arc_points: {value: 2, status: secondary, source: S7}
+  free_throw_points: {value: 1, status: secondary, source: S7}
+clock:
+  periods: {value: 1, status: secondary, source: S7}
+  period_minutes: {value: 10, status: secondary, source: S7}
+  overtime_minutes: null  # overtime is first-to-2-points, not timed
+  score_limit: {value: 21, status: secondary, source: S7}
+  overtime_points_to_win: {value: 2, status: secondary, source: S7}
+shot_clock:
+  full_s: {value: 12, status: secondary, source: S7}
+  offensive_reset_s: {value: 12, status: unverified}
+fouls:
+  personal_foul_limit: {value: null, status: unverified}  # no personal foul-out in 3x3
+  team_foul_period: {value: game, status: unverified}
+  overtime_counts_as: {value: last_regulation_period, status: unverified}
+  penalty:
+    - {from_foul: 7, award: two, status: secondary, source: S7}
+    - {from_foul: 10, award: two_plus_possession, status: secondary, source: S7}
+  last_two_minutes_threshold: null

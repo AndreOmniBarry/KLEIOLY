@@ -1,0 +1,30 @@
+id: ncaa_w
+version: "2025-26.1"
+title: NCAA Women's Basketball Rules
+players_on_court: 5
+court:
+  length_m: {value: 28.65, status: unverified}
+  width_m: {value: 15.24, status: unverified}
+  basket_center_from_endline_m: {value: 1.6002, status: unverified}
+  three_point_arc_radius_m: {value: 6.75, status: secondary, source: S2}  # FIBA distance from 2021-22
+  three_point_corner_distance_m: {value: 6.60, status: unverified}
+scoring:
+  inside_arc_points: {value: 2, status: secondary, source: S3}
+  outside_arc_points: {value: 3, status: secondary, source: S3}
+  free_throw_points: {value: 1, status: secondary, source: S3}
+clock:
+  periods: {value: 4, status: secondary, source: S3}
+  period_minutes: {value: 10, status: secondary, source: S3}
+  overtime_minutes: {value: 5, status: unverified}
+  score_limit: null
+shot_clock:
+  full_s: {value: 30, status: secondary, source: S4}
+  offensive_reset_s: {value: 20, status: secondary, source: S4}  # rim-hit offensive rebound
+fouls:
+  personal_foul_limit: {value: 5, status: unverified}
+  team_foul_period: {value: quarter, status: secondary, source: S3}
+  overtime_counts_as: {value: last_regulation_period, status: unverified}
+  penalty:
+    - {from_foul: 5, award: two, status: secondary, source: S3}
+  last_two_minutes_threshold: null
+  team_control_fouls_award_free_throws: {value: false, status: secondary, source: S3}

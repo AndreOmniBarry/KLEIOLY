@@ -1,0 +1,30 @@
+id: fiba
+version: "2024.1"
+title: FIBA Official Basketball Rules (5x5)
+players_on_court: 5
+court:
+  length_m: {value: 28.0, status: secondary, source: S9}
+  width_m: {value: 15.0, status: secondary, source: S9}
+  basket_center_from_endline_m: {value: 1.575, status: unverified}
+  three_point_arc_radius_m: {value: 6.75, status: secondary, source: S2}
+  three_point_corner_distance_m: {value: 6.60, status: secondary, source: S2}
+scoring:
+  inside_arc_points: {value: 2, status: secondary, source: S1}
+  outside_arc_points: {value: 3, status: secondary, source: S1}
+  free_throw_points: {value: 1, status: secondary, source: S1}
+clock:
+  periods: {value: 4, status: secondary, source: S1}
+  period_minutes: {value: 10, status: secondary, source: S1}
+  overtime_minutes: {value: 5, status: secondary, source: S1}
+  score_limit: null
+shot_clock:
+  full_s: {value: 24, status: secondary, source: S1}
+  offensive_reset_s: {value: 14, status: secondary, source: S1}
+fouls:
+  personal_foul_limit: {value: 5, status: secondary, source: S1}
+  team_foul_period: {value: quarter, status: secondary, source: S1}
+  overtime_counts_as: {value: last_regulation_period, status: unverified}
+  penalty:
+    # FIBA: penalty after four team fouls in a quarter, i.e. from the 5th foul two free throws.
+    - {from_foul: 5, award: two, status: secondary, source: S1}
+  last_two_minutes_threshold: null

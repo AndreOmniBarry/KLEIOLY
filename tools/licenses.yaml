@@ -1,0 +1,54 @@
+# Reviewed license register for every installed Python distribution (dev and runtime).
+# A package not listed here fails CI. Adding one requires a row in
+# docs/phase0/01-research-brief.md §2 when it is a runtime or ML dependency.
+# Policy (CLAUDE.md): AGPL, GPL (non-L) and any non-commercial license are blocked.
+# MPL-2.0 is allowed: file-level copyleft, triggered only if we modify those files.
+allowed_spdx: [MIT, BSD-2-Clause, BSD-3-Clause, 0BSD, Apache-2.0, ISC, PSF-2.0, MPL-2.0, Zlib, CC0-1.0]
+first_party: [kleioly-analytics, kleioly-eval, kleioly-rules, kleioly-schema]
+# Packages whose metadata text mentions a blocked family for a reviewed, acceptable reason.
+metadata_exceptions:
+  scipy: >-
+    Wheels bundle libgfortran/libquadmath under GPL-3.0 WITH GCC-exception-3.1. The GCC Runtime
+    Library Exception permits linking into proprietary software; scipy itself is BSD-3-Clause.
+packages:
+  PyYAML: MIT
+  Pygments: BSD-2-Clause
+  annotated-types: MIT
+  ast_serialize: MIT
+  attrs: MIT
+  coverage: Apache-2.0
+  formulaic: MIT
+  hypothesis: MPL-2.0
+  iniconfig: MIT
+  interface_meta: MIT
+  jsonschema: MIT
+  jsonschema-specifications: MIT
+  librt: MIT
+  mypy: MIT
+  mypy_extensions: MIT
+  narwhals: MIT
+  numpy: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0
+  packaging: Apache-2.0 OR BSD-2-Clause
+  pandas: BSD-3-Clause
+  pathspec: MPL-2.0
+  patsy: BSD-2-Clause
+  pip-licenses: MIT
+  pluggy: MIT
+  prettytable: BSD-3-Clause
+  pydantic: MIT
+  pydantic_core: MIT
+  pytest: MIT
+  pytest-cov: MIT
+  python-dateutil: BSD-3-Clause
+  referencing: MIT
+  rpds-py: MIT
+  ruff: MIT
+  scipy: BSD-3-Clause
+  sortedcontainers: Apache-2.0
+  statsmodels: BSD-3-Clause
+  types-PyYAML: Apache-2.0
+  typing-inspection: MIT
+  typing_extensions: PSF-2.0
+  tzdata: Apache-2.0
+  wcwidth: MIT
+  wrapt: BSD-2-Clause

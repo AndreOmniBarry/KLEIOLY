@@ -1,0 +1,12 @@
+[project]
+name = "kleioly-eval"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["numpy>=2.1", "scipy>=1.14", "pydantic>=2.9", "pyyaml>=6.0"]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kleioly_eval"]

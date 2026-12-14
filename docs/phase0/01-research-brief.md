@@ -58,6 +58,10 @@ distributed apps, non-commercial, NDA).
 | DVC, MLflow | Apache-2.0 | ✅ | |
 | TimescaleDB | Apache-2.0 + Timescale License (TSL) for some features | ⚠️ | Not chosen (ADR-0010). |
 | Apple AVFoundation / Vision / Core ML | Apple SDK terms | ✅ | |
+| pydantic, PyYAML, jsonschema | MIT | ✅ | Runtime: schemas, rule data (added 2026-12-14) |
+| numpy, scipy, statsmodels | BSD-3-Clause (scipy wheels bundle libgfortran under GPL-3.0 WITH GCC runtime exception, which is permitted) | ✅ | Runtime: stats; statsmodels is test-only, as an independent reference |
+| hypothesis | MPL-2.0 | ✅ | Dev only: property tests |
+| pytest, pytest-cov, ruff, mypy, pip-licenses | MIT (coverage: Apache-2.0) | ✅ | Dev only. Full register: tools/licenses.yaml |
 
 ## 3. Pretrained-weights provenance (a quieter risk)
 

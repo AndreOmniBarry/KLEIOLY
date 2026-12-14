@@ -4,9 +4,32 @@ Basketball game intelligence from a phone camera. The system watches a game, att
 player (who did what, when, where, and how confident it is), stores it as an immutable event log, and
 serves live and post-game analytics to coaches, scouts, athletes and sports scientists.
 
-## Status: Phase 0 (design and research). No product code yet.
+## Status: Phase 1 started (2026-12-14)
 
-Phase 0 is documentation only. Product code starts after the Phase 0 package is reviewed and approved.
+The owner gave the go-ahead to build on 2026-12-14. The Phase 0 clarifying questions (doc 00 §3) are
+still open, so work so far covers only components that do not depend on them. The ADRs stay
+*Proposed* until the owner accepts or amends them.
+
+### Built so far (pure logic, fully tested, no data needed)
+
+| Package | What it does |
+|---|---|
+| `packages/kleioly_schema` | Typed event model (v1). A parity test proves it agrees with `docs/schemas/event.v1.schema.json` |
+| `packages/kleioly_rules` | FIBA, NCAA men/women, NBA and 3x3 rule-sets as sourced data with a verification status per value; three-point geometry with probabilistic 2/3 classification and review routing; team-foul bonus logic |
+| `packages/kleioly_analytics` | Box-score metrics with documented formulas (docs/metrics/box-score.md), 3x3-aware; empirical-Bayes shrinkage with credible intervals |
+| `eval/harness` | Optimal event matching, per-event-type metrics with game-clustered bootstrap CIs, Wilson planning, paired regression test, certification decisions against the pre-registered thresholds in `eval/thresholds/` |
+| `tools/check_licenses.py` | CI license gate: blocks AGPL, GPL and non-commercial dependencies |
+
+### Develop
+
+```bash
+uv sync --all-packages
+uv run pytest --cov        # unit + property tests, coverage gate 90%
+uv run ruff check . && uv run ruff format --check . && uv run mypy
+uv run python tools/check_licenses.py
+```
+
+### Phase 0 design package
 
 | # | Deliverable | File |
 |---|---|---|
@@ -22,6 +45,7 @@ Phase 0 is documentation only. Product code starts after the Phase 0 package is 
 | 9 | Risk register and honest feasibility per event type | [docs/phase0/09-risk-register.md](docs/phase0/09-risk-register.md) |
 | 10 | Repo structure, tooling, CI | [docs/phase0/10-repo-structure.md](docs/phase0/10-repo-structure.md) |
 | 11 | Milestones and first-demo-game proposal | [docs/phase0/11-milestones.md](docs/phase0/11-milestones.md) |
+| 12 | Standard of excellence vs ESPN, Sport Science, NBA, FIBA | [docs/phase0/12-standard-of-excellence.md](docs/phase0/12-standard-of-excellence.md) |
 | — | Architecture Decision Records | [docs/adr/](docs/adr/) |
 
 ## Ground rules

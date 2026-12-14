@@ -1,0 +1,74 @@
+[project]
+name = "kleioly-workspace"
+version = "0.0.0"
+description = "KLEIOLY monorepo workspace root (not a distributable package)"
+requires-python = ">=3.12"
+dependencies = [
+    "kleioly-schema",
+    "kleioly-rules",
+    "kleioly-analytics",
+    "kleioly-eval",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "hypothesis>=6.112",
+    "mypy>=1.13",
+    "ruff>=0.8",
+    "jsonschema>=4.23",
+    "statsmodels>=0.14",
+    "pip-licenses>=5.0",
+    "types-PyYAML>=6.0",
+    "pytest-cov>=6.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*", "eval/harness"]
+
+[tool.uv.sources]
+kleioly-schema = { workspace = true }
+kleioly-rules = { workspace = true }
+kleioly-analytics = { workspace = true }
+kleioly-eval = { workspace = true }
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "S", "C4", "SIM", "RUF", "PT", "PL", "NPY"]
+ignore = ["PLR0913", "PLR2004"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["kleioly_schema", "kleioly_rules", "kleioly_analytics", "kleioly_eval"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "PLR2004"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+files = ["packages", "eval/harness", "tools"]
+exclude = ["/tests/"]
+
+[[tool.mypy.overrides]]
+module = ["scipy.*", "statsmodels.*", "jsonschema.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+addopts = "-q --strict-markers --import-mode=importlib"
+testpaths = ["packages", "eval/harness", "tools"]
+
+[tool.coverage.run]
+branch = true
+source = ["kleioly_schema", "kleioly_rules", "kleioly_analytics", "kleioly_eval"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true

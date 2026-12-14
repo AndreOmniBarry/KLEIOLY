@@ -1,0 +1,31 @@
+id: ncaa_m
+version: "2025-26.1"
+title: NCAA Men's Basketball Rules
+players_on_court: 5
+court:
+  length_m: {value: 28.65, status: unverified}  # 94 ft
+  width_m: {value: 15.24, status: unverified}  # 50 ft
+  basket_center_from_endline_m: {value: 1.6002, status: unverified}  # 63 in
+  three_point_arc_radius_m: {value: 6.75, status: secondary, source: S2}  # FIBA distance since 2019-20 (D-I)
+  three_point_corner_distance_m: {value: 6.60, status: unverified}  # S2 sources conflict (6.60 m vs 21 ft 7 7/8 in)
+scoring:
+  inside_arc_points: {value: 2, status: secondary, source: S6}
+  outside_arc_points: {value: 3, status: secondary, source: S6}
+  free_throw_points: {value: 1, status: secondary, source: S6}
+clock:
+  periods: {value: 2, status: secondary, source: S6}
+  period_minutes: {value: 20, status: secondary, source: S6}
+  overtime_minutes: {value: 5, status: unverified}
+  score_limit: null
+shot_clock:
+  full_s: {value: 30, status: secondary, source: S5}
+  offensive_reset_s: {value: 20, status: secondary, source: S5}  # rim-hit offensive rebound (2023-24) and frontcourt dead-ball (2025-26)
+fouls:
+  personal_foul_limit: {value: 5, status: unverified}
+  team_foul_period: {value: half, status: secondary, source: S6}
+  overtime_counts_as: {value: last_regulation_period, status: secondary, source: S6}
+  penalty:
+    - {from_foul: 7, award: one_and_one, status: secondary, source: S6}
+    - {from_foul: 10, award: two, status: secondary, source: S6}
+  last_two_minutes_threshold: null
+  team_control_fouls_award_free_throws: {value: false, status: secondary, source: S6}
