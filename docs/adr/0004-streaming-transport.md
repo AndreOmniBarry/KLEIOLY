@@ -23,6 +23,11 @@ on the phone. The server ACKs the highest contiguous sequence, and gaps are back
 Resolution: option (c), validated by the M1 spike (crop bitrate, OCR legibility, thermal load).
 
 ## Consequences
+Owner requirement (2026-12-14, limited phone storage): the buffer is **visible and controllable** in
+the capture app or page. It shows the space used, has a user-set cap (default 5 GB), a "delete now"
+button, and deletes each segment as soon as the server confirms it. It is "hidden" only from Photos
+and iCloud, never from the user.
+
 The phone holds up to about 3 h of encrypted segments when offline. **This conflicts with "the phone never stores the
 game" unless the owner accepts a bounded, encrypted, auto-deleted transient buffer (Q2).** If refused, outages
 lose data and the requirement "resume without data loss" cannot be met. Revisit if the M1 spike shows crop
