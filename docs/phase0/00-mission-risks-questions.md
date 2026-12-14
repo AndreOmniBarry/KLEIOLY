@@ -93,3 +93,12 @@ I have proceeded with the working assumption shown for each. Changing any of the
 5. **Pro-level customers** already have optical tracking and official stat crews. Our value there is the
    scouting, query and clip layer, not replacing the official scorer. We should not claim "official" stats at
    any level.
+
+## 5. Owner answers (2026-12-14)
+
+| Q | Answer | Consequence |
+|---|---|---|
+| Q1 | Africa first | Production data in AWS Lagos Local Zone + Cape Town (af-south-1) once pilots with minors start (ADR-0015). Prototype: adult volunteers only, consent states where data is processed |
+| Q4 | Free first; budget only after proof of viability | ADR-0021 free-tier prototype path |
+| Q5 | iPhone 15 Pro; MacBook Air 2014 (Big Sur 11.7, 4 GB); no Apple Developer account | The Mac cannot run an Xcode that supports iOS 17+. Custom iOS app deferred; prototype uses the stock Camera app (4K60 recording) and post-game upload (ADR-0021) |
+| Q2 | Pending | For the prototype, recorded games are files the owner controls; Q2 applies to the custom app later |

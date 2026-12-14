@@ -22,3 +22,4 @@
 | [0018-business-model.md](0018-business-model.md) | Tiered pricing: post-game for grassroots, live for college and above | Proposed (revisit with pilot data) |
 | [0019-android.md](0019-android.md) | Android capture after the iOS reference passes M3 | Proposed |
 | [0020-web-ui.md](0020-web-ui.md) | One web app (PWA) for bench, review, analyst and Passport | Proposed |
+| [0021-free-tier-prototype-path.md](0021-free-tier-prototype-path.md) | Free-tier prototype path until proof of viability | Proposed |
