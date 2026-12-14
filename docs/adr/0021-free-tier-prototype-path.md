@@ -8,8 +8,14 @@ Budget is zero until viability is proven. Hardware: iPhone 15 Pro; MacBook Air 2
 iPhone 15 Pro. No paid Apple Developer account.
 
 ## Decision
-1. **Capture:** stock iPhone Camera app, 4K60, tripod. Upload the file after the game. No custom
-   iOS app until funded (needs a newer Mac and, for TestFlight, the paid developer account).
+1. **Capture, no Xcode needed:**
+   a. Stock iPhone Camera app, 4K60, tripod; upload the file after the game.
+   b. A capture web page opened in Safari on the iPhone (camera access via the browser, upload
+      in chunks with the Q2 buffer rules). Needs no Mac, no App Store and no developer account,
+      and is tested straight from the phone. Resolution and frame-rate limits of Safari capture
+      must be measured before relying on it.
+   A native iOS app waits for funding (a newer Mac, or a rented cloud Mac, plus the paid developer
+   account for TestFlight).
 2. **Processing:** post-game only, on free GPU notebooks (Kaggle or Google Colab free tiers), using
    the same Python packages from this repo.
 3. **Storage:** free object-storage tiers for adult, consented prototype footage only. The consent
