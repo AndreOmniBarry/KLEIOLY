@@ -19,7 +19,7 @@ For the first footage we can train and measure on. Full protocol: docs/phase0/06
 ## Recording
 - Hold still for 10 s before tip-off. Record **10–15 minutes** of real play, in one continuous take. Do not cut.
 - If teams have no numbers, write down how to tell them apart (e.g. "white vs black", "shirts vs skins", "pinnies").
-- Optional but valuable: a friend notes each shot on paper: time, made/missed, who shot.
+- Valuable: a friend logs every shot on the scorer page (apps/scorer-web). They tap "video starts recording" at the same moment you press record.
 
 ## After
 - AirDrop the video to the Mac, or upload it to Google Drive and share the link.

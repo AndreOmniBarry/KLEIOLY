@@ -242,7 +242,7 @@ while i < N:
 
 # ---------------- events in the KLEIOLY schema ----------------
 game_id, session_id = uuid.uuid4(), uuid.uuid4()
-t0 = datetime(2026, 12, 14, tzinfo=UTC)
+t0 = datetime(2026, 12, 14, tzinfo=UTC)  # nominal video start; capture_ts = t0 + video time
 participants: dict[int, uuid.UUID] = {}
 events = []
 for n, s in enumerate(shots):
@@ -281,7 +281,11 @@ for n, s in enumerate(shots):
     )
     events.append(ev.to_json_dict())
 with open(OUT_EVENTS, "w") as _fh:
-    json.dump({"shots": [s.__dict__ for s in shots], "events": events}, _fh, indent=1)
+    json.dump(
+        {"video_start": t0.isoformat(), "shots": [s.__dict__ for s in shots], "events": events},
+        _fh,
+        indent=1,
+    )
 
 # ---------------- render ----------------
 _names: dict[int, int] = {}

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KLEIOLY scorer</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0f14;--panel:#151b23;--line:#2a3340;--ink:#eef2f6;--dim:#9aa6b2;--made:#1f9d5c;--miss:#b5402a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{font-size:24px;margin:6px 0}
+p{color:var(--dim);margin:0 0 8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+label{display:block;font-size:13px;color:var(--dim);margin:8px 0 4px}
+input{width:100%;font:16px system-ui;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0e131a;color:var(--ink)}
+button{font:700 17px system-ui;min-height:48px;border-radius:12px;border:0;background:#2a3340;color:var(--ink);cursor:pointer;padding:0 14px}
+button:disabled{opacity:.35}
+button:focus-visible,input:focus-visible{outline:3px solid #7cc4ff;outline-offset:2px}
+#clock{font:700 40px ui-monospace,monospace;text-align:center;margin:10px 0}
+#sync{width:100%;background:#2d4f8a}
+.pad{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.pad button{min-height:88px;font-size:19px;line-height:1.2}
+.pad .made{background:var(--made)}.pad .miss{background:var(--miss)}
+.pad small{display:block;font-weight:500;font-size:14px;opacity:.85}
+.opts{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:12px}
+.tog{display:flex;align-items:center;gap:8px;min-height:48px;color:var(--ink)}
+.tog input{width:24px;height:24px}
+.tally{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.tally div{background:var(--panel);border-radius:12px;padding:10px 12px}
+.tally strong{font-size:20px}
+ol{list-style:none;padding:0;margin:12px 0}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
+li.del{opacity:.4;text-decoration:line-through}
+li button{min-height:40px;font-size:14px;font-weight:600}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+#flash{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000c;padding:8px 14px;border-radius:10px;font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>KLEIOLY scorer</h1>
+  <p>Tap each shot the moment the ball goes in or misses. This list is the "truth" we measure the system against.</p>
+  <div class="row">
+    <div><label for="nameA">Team A</label><input id="nameA" value="White"></div>
+    <div><label for="nameB">Team B</label><input id="nameB" value="Black"></div>
+  </div>
+  <div id="clock">--:--</div>
+  <button id="sync">Tap when the video starts recording</button>
+
+  <div class="pad">
+    <button class="made" data-team="A" data-made="1" disabled><span class="tA">White</span><small>MADE</small></button>
+    <button class="made" data-team="B" data-made="1" disabled><span class="tB">Black</span><small>MADE</small></button>
+    <button class="miss" data-team="A" data-made="0" disabled><span class="tA">White</span><small>MISSED</small></button>
+    <button class="miss" data-team="B" data-made="0" disabled><span class="tB">Black</span><small>MISSED</small></button>
+  </div>
+  <div class="opts">
+    <div><label for="player">Shooter number or description (optional, next tap only)</label><input id="player" autocomplete="off" placeholder="e.g. 12 or tall guy"></div>
+    <label class="tog"><input type="checkbox" id="ft">Free throw</label>
+  </div>
+
+  <div class="tally">
+    <div><span class="tA">White</span><br><strong id="tallyA">0/0</strong></div>
+    <div><span class="tB">Black</span><br><strong id="tallyB">0/0</strong></div>
+  </div>
+
+  <div class="btns">
+    <button id="export">Save log</button>
+    <button id="reset">New game</button>
+  </div>
+  <ol id="log"></ol>
+</div>
+<div id="flash" hidden></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = "kleioly.scorer.v1";
+let st = {format: "kleioly-scorer-log/1", game_id: "", sync_wall: null, teams: {A: "White", B: "Black"}, events: []};
+try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.format === st.format) st = s; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+
+const fmt = s => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const now = () => st.sync_wall ? (Date.now() - Date.parse(st.sync_wall)) / 1000 : 0;
+
+function flash(t) {
+  const f = $("flash");
+  f.textContent = t;
+  f.hidden = false;
+  clearTimeout(flash.t);
+  flash.t = setTimeout(() => { f.hidden = true; }, 1200);
+}
+
+function render() {
+  $("nameA").value = st.teams.A;
+  $("nameB").value = st.teams.B;
+  for (const e of document.querySelectorAll(".tA")) e.textContent = st.teams.A || "Team A";
+  for (const e of document.querySelectorAll(".tB")) e.textContent = st.teams.B || "Team B";
+  for (const b of document.querySelectorAll(".pad button")) b.disabled = !st.sync_wall;
+  $("sync").textContent = st.sync_wall ? "Synced to video (tap again to re-sync)" : "Tap when the video starts recording";
+  for (const team of ["A", "B"]) {
+    const ev = st.events.filter(e => !e.deleted && e.team === team && e.event_type === "shot_attempt");
+    $("tally" + team).textContent = `${ev.filter(e => e.made).length}/${ev.length}`;
+  }
+  const log = $("log");
+  log.replaceChildren();
+  for (const [i, e] of [...st.events.entries()].reverse()) {
+    const li = document.createElement("li");
+    if (e.deleted) li.className = "del";
+    const txt = document.createElement("span");
+    const kind = e.event_type === "free_throw" ? "FT" : "shot";
+    txt.textContent = `${fmt(e.t_s)} · ${st.teams[e.team] || e.team} ${kind} ${e.made ? "made" : "missed"}${e.player ? " · " + e.player : ""}`;
+    const b = document.createElement("button");
+    b.textContent = e.deleted ? "Restore" : "Undo";
+    b.onclick = () => { st.events[i].deleted = !st.events[i].deleted; save(); render(); };
+    li.append(txt, b);
+    log.append(li);
+  }
+}
+
+const tick = () => { $("clock").textContent = st.sync_wall ? fmt(now()) : "--:--"; };
+tick();
+setInterval(tick, 250);
+
+$("sync").onclick = () => {
+  if (st.events.length && !st.events.every(e => e.deleted)) {
+    flash("Log kept. Re-sync only shifts new taps");
+  }
+  st.sync_wall = new Date().toISOString();
+  if (!st.game_id) st.game_id = "game-" + st.sync_wall.slice(0, 16).replace(/[:T]/g, "-");
+  save();
+  render();
+};
+
+for (const id of ["nameA", "nameB"]) {
+  $(id).addEventListener("input", () => { st.teams[id === "nameA" ? "A" : "B"] = $(id).value; save(); render(); });
+}
+
+for (const b of document.querySelectorAll(".pad button")) {
+  b.onclick = () => {
+    if (!st.sync_wall) return;
+    const e = {
+      event_type: $("ft").checked ? "free_throw" : "shot_attempt",
+      t_s: Math.round(now() * 10) / 10,
+      made: b.dataset.made === "1",
+      team: b.dataset.team,
+      player: $("player").value.trim() || null,
+      logged_at: new Date().toISOString(),
+    };
+    st.events.push(e);
+    $("player").value = "";
+    $("ft").checked = false;
+    save();
+    render();
+    try { navigator.vibrate?.(30); } catch {}
+    flash(`${st.teams[e.team]} ${e.made ? "made" : "missed"} · ${fmt(e.t_s)}`);
+  };
+}
+
+$("export").onclick = async () => {
+  const file = new File([JSON.stringify(st, null, 1)], `${st.game_id || "kleioly-scorer"}.json`, {type: "application/json"});
+  if (navigator.canShare && navigator.canShare({files: [file]})) {
+    try { await navigator.share({files: [file]}); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+
+let armed = 0;
+$("reset").onclick = () => {
+  if (Date.now() - armed > 3000) { armed = Date.now(); $("reset").textContent = "Tap again to clear"; setTimeout(() => { $("reset").textContent = "New game"; }, 3000); return; }
+  st = {format: st.format, game_id: "", sync_wall: null, teams: st.teams, events: []};
+  save();
+  render();
+  $("reset").textContent = "New game";
+};
+
+render();
+}
+</script>
+</body>
+</html>
