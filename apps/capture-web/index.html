@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>KLEIOLY capture</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0f14;--panel:#151b23;--line:#2a3340;--ink:#eef2f6;--dim:#9aa6b2;--go:#ff5a1f;--ok:#2fbf71;--warn:#f2b632}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:720px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{font-size:28px;line-height:1.1;margin:8px 0 4px}
+h2{font-size:17px;margin:0 0 10px}
+p{margin:0 0 10px;color:var(--dim)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+label{display:block;font-size:14px;color:var(--dim);margin:10px 0 4px}
+input,select{width:100%;font:16px system-ui;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#0e131a;color:var(--ink)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.check{display:flex;gap:10px;align-items:flex-start;margin:10px 0;color:var(--ink)}
+.check input{width:24px;height:24px;flex:none;margin:0}
+button{font:600 16px system-ui;min-height:48px;padding:0 18px;border-radius:12px;border:0;background:#2a3340;color:var(--ink);cursor:pointer}
+button:disabled{opacity:.4}
+button.go{background:var(--go);color:#fff}
+button.danger{background:#5a1c1c}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7cc4ff;outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+#stage{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:16/9}
+video{width:100%;height:100%;object-fit:contain;display:block}
+.guide{position:absolute;inset:0;pointer-events:none}
+.guide i{position:absolute;left:0;right:0;border-top:2px dashed rgba(255,255,255,.45)}
+.guide b{position:absolute;left:8px;font:600 12px system-ui;color:rgba(255,255,255,.8);background:rgba(0,0,0,.45);padding:2px 6px;border-radius:6px}
+#rec{position:absolute;top:10px;right:10px;font:700 15px ui-monospace,monospace;background:rgba(0,0,0,.6);padding:4px 10px;border-radius:8px}
+#rec.on::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff3b30;margin-right:8px}
+#rotate{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:rgba(0,0,0,.75);font-weight:600;padding:20px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.stats div{background:#0e131a;border-radius:10px;padding:8px 10px}
+.stats small{display:block;color:var(--dim);font-size:13px}
+.stats strong{font-size:17px}
+.bar{height:10px;background:#0e131a;border-radius:6px;overflow:hidden;margin:8px 0}
+.bar span{display:block;height:100%;background:var(--ok);width:0}
+.msg{font-size:14px;padding:10px 12px;border-radius:10px;background:#1f2a1f;color:#cfeedd;margin-top:10px}
+.msg.warn{background:#2e2610;color:#f5e2b0}
+ul{margin:0;padding-left:20px;color:var(--dim)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>KLEIOLY capture</h1>
+  <p>Record a game from Safari. Video stays on this phone until you save it.</p>
+
+  <section id="setup">
+    <h2>1 · Game details</h2>
+    <label for="venue">Venue</label>
+    <input id="venue" autocomplete="off" placeholder="e.g. Downtown rec centre">
+    <label for="regime">How are teams told apart?</label>
+    <select id="regime">
+      <option value="numbered">Numbered jerseys</option>
+      <option value="colour_only">Colour only (e.g. white vs black)</option>
+      <option value="shirts_skins">Shirts vs skins</option>
+      <option value="pinnies">Pinnies / bibs</option>
+      <option value="mixed">Mixed</option>
+    </select>
+    <div class="row">
+      <div><label for="teamA">Team A looks like</label><input id="teamA" placeholder="white tops"></div>
+      <div><label for="teamB">Team B looks like</label><input id="teamB" placeholder="black tops"></div>
+    </div>
+    <label for="ruleset">Rules</label>
+    <select id="ruleset"><option value="fiba">FIBA</option><option value="nba">NBA</option><option value="ncaa_m">NCAA men</option><option value="ncaa_w">NCAA women</option><option value="fiba_3x3">FIBA 3x3</option></select>
+    <label class="check"><input type="checkbox" id="consent"><span>Every player in shot has signed the consent form, and the venue has agreed to filming.</span></label>
+    <label class="check"><input type="checkbox" id="adults"><span>All players are 18 or older. (Under-18s need the guardian form; do not record them in this prototype.)</span></label>
+  </section>
+
+  <section>
+    <h2>2 · Set up the shot</h2>
+    <ul>
+      <li>Tripod at half court, as high as you can, phone <b>sideways</b>.</li>
+      <li>Both rims and the whole court inside the frame. Rims between the dashed lines.</li>
+      <li>Don't zoom or move the phone once recording starts.</li>
+    </ul>
+    <div class="btns"><button id="camBtn">Start camera</button></div>
+    <div id="stage" hidden>
+      <video id="preview" playsinline muted autoplay></video>
+      <div class="guide"><i style="top:12%"></i><i style="top:45%"></i><b style="top:13%">rims in this band</b></div>
+      <div id="rec">00:00</div>
+      <div id="rotate" hidden>Turn the phone sideways</div>
+    </div>
+    <div class="stats">
+      <div><small>Resolution</small><strong id="sRes">–</strong></div>
+      <div><small>Frame rate</small><strong id="sFps">–</strong></div>
+      <div><small>Format</small><strong id="sFmt">–</strong></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>3 · Record</h2>
+    <div class="btns">
+      <button id="recBtn" class="go" disabled>Record</button>
+      <button id="stopBtn" disabled>Stop</button>
+    </div>
+    <div id="recMsg" class="msg warn" hidden></div>
+  </section>
+
+  <section>
+    <h2>4 · Save and free space</h2>
+    <p>Recordings are kept in this page's storage on the phone (survives a crash) until you delete them.</p>
+    <div class="bar"><span id="capBar"></span></div>
+    <p id="space">Checking space…</p>
+    <label for="cap">Storage cap (GB)</label>
+    <input id="cap" type="number" min="1" max="50" step="1" value="5" inputmode="numeric">
+    <div id="list"></div>
+    <div class="btns"><button id="delAll" class="danger">Delete now</button></div>
+  </section>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const TS = 4000; // chunk every 4 s so a crash loses at most a few seconds
+let stream = null, rec = null, session = null, t0 = 0, timer = 0, lock = null, bytes = 0, seq = 0;
+
+// ---------- IndexedDB buffer (ADR-0004: user-visible, capped, deletable) ----------
+const dbp = new Promise((res, rej) => {
+  const r = indexedDB.open("kleioly-capture", 1);
+  r.onupgradeneeded = () => {
+    const d = r.result;
+    d.createObjectStore("sessions", {keyPath: "id"});
+    d.createObjectStore("chunks", {keyPath: ["sid", "seq"]}).createIndex("sid", "sid");
+  };
+  r.onsuccess = () => res(r.result);
+  r.onerror = () => rej(r.error);
+});
+const tx = async (stores, mode, fn) => {
+  const d = await dbp;
+  return new Promise((res, rej) => {
+    const t = d.transaction(stores, mode);
+    let out;
+    t.oncomplete = () => res(out);
+    t.onerror = () => rej(t.error);
+    out = fn(t);
+  });
+};
+const putChunk = (sid, n, blob) => tx(["chunks"], "readwrite", t => t.objectStore("chunks").put({sid, seq: n, blob}));
+const putSession = s => tx(["sessions"], "readwrite", t => t.objectStore("sessions").put(s));
+const allSessions = () => tx(["sessions"], "readonly", t => {
+  const out = [];
+  t.objectStore("sessions").openCursor().onsuccess = e => { const c = e.target.result; if (c) { out.push(c.value); c.continue(); } };
+  return out;
+});
+const chunksOf = sid => tx(["chunks"], "readonly", t => {
+  const out = [];
+  t.objectStore("chunks").index("sid").openCursor(IDBKeyRange.only(sid)).onsuccess = e => { const c = e.target.result; if (c) { out.push(c.value); c.continue(); } };
+  return out;
+});
+const delSession = sid => tx(["sessions", "chunks"], "readwrite", t => {
+  t.objectStore("sessions").delete(sid);
+  t.objectStore("chunks").index("sid").openCursor(IDBKeyRange.only(sid)).onsuccess = e => { const c = e.target.result; if (c) { c.delete(); c.continue(); } };
+});
+
+const gb = n => n >= 1e9 ? (n / 1e9).toFixed(2) + " GB" : Math.round(n / 1e6) + " MB";
+const capBytes = () => Math.max(1, Number($("cap").value) || 5) * 1e9;
+try { const c = localStorage.getItem("kleioly.cap"); if (c) $("cap").value = c; } catch {}
+$("cap").addEventListener("change", () => { try { localStorage.setItem("kleioly.cap", $("cap").value); } catch {} refresh(); });
+
+async function used() {
+  const ss = await allSessions();
+  return ss.reduce((a, s) => a + (s.bytes || 0), 0);
+}
+
+async function refresh() {
+  const u = await used();
+  let free = "";
+  try { const e = await navigator.storage.estimate(); free = ` · phone allows this page about ${gb(e.quota - e.usage)} more`; } catch {}
+  $("space").textContent = `Using ${gb(u)} of your ${gb(capBytes())} cap${free}`;
+  $("capBar").style.width = Math.min(100, 100 * u / capBytes()) + "%";
+  const ss = (await allSessions()).sort((a, b) => b.start.localeCompare(a.start));
+  const list = $("list");
+  list.replaceChildren();
+  for (const s of ss) {
+    const box = document.createElement("div");
+    box.className = "msg";
+    const line = document.createElement("div");
+    line.textContent = `${new Date(s.start).toLocaleString()} · ${fmt(s.seconds || 0)} · ${gb(s.bytes || 0)}${s.done ? "" : " · interrupted (still saveable)"}`;
+    const b = document.createElement("div");
+    b.className = "btns";
+    const save = document.createElement("button");
+    save.textContent = "Save video";
+    save.onclick = () => saveSession(s);
+    const meta = document.createElement("button");
+    meta.textContent = "Save game details";
+    meta.onclick = () => share(new File([JSON.stringify(s, null, 1)], `kleioly-${s.id}.json`, {type: "application/json"}));
+    const del = document.createElement("button");
+    del.className = "danger";
+    del.textContent = "Delete";
+    del.onclick = async () => { await delSession(s.id); refresh(); };
+    b.append(save, meta, del);
+    box.append(line, b);
+    list.append(box);
+  }
+}
+
+async function share(file) {
+  if (navigator.canShare && navigator.canShare({files: [file]})) {
+    try { await navigator.share({files: [file]}); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+async function saveSession(s) {
+  const parts = (await chunksOf(s.id)).sort((a, b) => a.seq - b.seq).map(c => c.blob);
+  const ext = (s.mime || "").includes("mp4") ? "mp4" : "webm";
+  await share(new File(parts, `kleioly-${s.id}.${ext}`, {type: s.mime || "video/mp4"}));
+}
+
+$("delAll").onclick = async () => {
+  for (const s of await allSessions()) await delSession(s.id);
+  refresh();
+};
+
+// ---------- camera ----------
+const fmt = s => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const pickMime = () => ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || "";
+
+function orient() {
+  const portrait = matchMedia("(orientation: portrait)").matches;
+  $("rotate").hidden = !portrait || !stream;
+}
+addEventListener("resize", orient);
+
+$("camBtn").onclick = async () => {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: {facingMode: {ideal: "environment"}, width: {ideal: 1920}, height: {ideal: 1080}, frameRate: {ideal: 60}},
+    });
+  } catch (e) {
+    $("recMsg").hidden = false;
+    $("recMsg").textContent = `Camera not available: ${e.name}. Use Safari over https and allow camera access.`;
+    return;
+  }
+  $("preview").srcObject = stream;
+  $("stage").hidden = false;
+  const st = stream.getVideoTracks()[0].getSettings();
+  $("sRes").textContent = st.width && st.height ? `${Math.max(st.width, st.height)}×${Math.min(st.width, st.height)}` : "?";
+  $("sFps").textContent = st.frameRate ? `${Math.round(st.frameRate)} fps` : "?";
+  $("sFmt").textContent = (pickMime().split(";")[0].split("/")[1] || "none").toUpperCase();
+  $("recBtn").disabled = !pickMime();
+  $("camBtn").textContent = "Camera on";
+  $("camBtn").disabled = true;
+  orient();
+};
+
+$("recBtn").onclick = async () => {
+  if (!$("consent").checked || !$("adults").checked) {
+    $("recMsg").hidden = false;
+    $("recMsg").textContent = "Tick both consent boxes in step 1 first. Footage without consent can't be used.";
+    return;
+  }
+  if (await used() >= capBytes()) {
+    $("recMsg").hidden = false;
+    $("recMsg").textContent = "Storage cap reached. Save and delete older recordings first, or raise the cap.";
+    return;
+  }
+  const mime = pickMime();
+  const st = stream.getVideoTracks()[0].getSettings();
+  session = {
+    id: new Date().toISOString().replace(/[:.]/g, "-"),
+    start: new Date().toISOString(), done: false, bytes: 0, seconds: 0, mime,
+    venue: $("venue").value, identity_regime: $("regime").value,
+    teams: {A: $("teamA").value, B: $("teamB").value}, rule_set: $("ruleset").value,
+    consent_confirmed: true, adults_only: true,
+    camera: {width: st.width, height: st.height, frame_rate: st.frameRate}, ua: navigator.userAgent,
+  };
+  await putSession(session);
+  bytes = 0; seq = 0;
+  rec = new MediaRecorder(stream, {mimeType: mime, videoBitsPerSecond: 8_000_000});
+  rec.ondataavailable = async e => {
+    if (!e.data || !e.data.size) return;
+    const n = seq++;
+    bytes += e.data.size;
+    session.bytes = bytes;
+    session.seconds = (Date.now() - t0) / 1000;
+    try {
+      await putChunk(session.id, n, e.data);
+      await putSession(session);
+    } catch (err) {
+      $("recMsg").hidden = false;
+      $("recMsg").textContent = `Phone storage full or blocked (${err.name}). Recording stopped.`;
+      if (rec.state !== "inactive") rec.stop();
+    }
+    if (bytes >= capBytes() && rec.state !== "inactive") {
+      $("recMsg").hidden = false;
+      $("recMsg").textContent = "Storage cap reached. Recording stopped.";
+      rec.stop();
+    }
+  };
+  rec.onstop = async () => {
+    clearInterval(timer);
+    $("rec").classList.remove("on");
+    session.done = true;
+    session.seconds = (Date.now() - t0) / 1000;
+    await putSession(session);
+    try { await lock?.release(); } catch {}
+    $("recBtn").disabled = false;
+    $("stopBtn").disabled = true;
+    refresh();
+  };
+  rec.start(TS);
+  t0 = Date.now();
+  try { lock = await navigator.wakeLock?.request("screen"); } catch {}
+  $("rec").classList.add("on");
+  timer = setInterval(() => { $("rec").textContent = fmt((Date.now() - t0) / 1000); }, 500);
+  $("recBtn").disabled = true;
+  $("stopBtn").disabled = false;
+  $("recMsg").hidden = true;
+};
+
+$("stopBtn").onclick = () => { if (rec && rec.state !== "inactive") rec.stop(); };
+
+addEventListener("pagehide", () => { if (rec && rec.state === "recording") rec.requestData(); });
+
+refresh();
+}
+</script>
+</body>
+</html>
