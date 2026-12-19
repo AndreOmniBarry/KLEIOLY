@@ -81,7 +81,7 @@ def from_events(doc: Mapping[str, Any]) -> Game:
                 t_s=(ts - start).total_seconds(),
                 made=bool(outcome.get("made")),
                 kind=kind,
-                team=str(e.get("team_id") or UNKNOWN_TEAM),
+                team=str(e.get("team_side") or UNKNOWN_TEAM),
             )
         )
     return Game("auto", tuple(sorted(shots, key=lambda s: s.t_s)), {}, certified and bool(shots))

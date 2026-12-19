@@ -9,6 +9,7 @@ dependencies = [
     "kleioly-analytics",
     "kleioly-eval",
     "kleioly-report",
+    "kleioly-vision",
 ]
 
 [dependency-groups]
@@ -36,6 +37,7 @@ kleioly-rules = { workspace = true }
 kleioly-analytics = { workspace = true }
 kleioly-eval = { workspace = true }
 kleioly-report = { workspace = true }
+kleioly-vision = { workspace = true }
 
 [tool.ruff]
 line-length = 100
@@ -46,7 +48,7 @@ select = ["E", "F", "W", "I", "B", "UP", "N", "S", "C4", "SIM", "RUF", "PT", "PL
 ignore = ["PLR0913", "PLR2004"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["kleioly_schema", "kleioly_rules", "kleioly_analytics", "kleioly_eval", "kleioly_report"]
+known-first-party = ["kleioly_schema", "kleioly_rules", "kleioly_analytics", "kleioly_eval", "kleioly_report", "kleioly_vision"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101", "PLR2004", "RUF001"]
@@ -69,7 +71,7 @@ testpaths = ["packages", "eval/harness", "tools"]
 
 [tool.coverage.run]
 branch = true
-source = ["kleioly_schema", "kleioly_rules", "kleioly_analytics", "kleioly_eval", "kleioly_report"]
+source = ["kleioly_schema", "kleioly_rules", "kleioly_analytics", "kleioly_eval", "kleioly_report", "kleioly_vision"]
 
 [tool.coverage.report]
 fail_under = 90

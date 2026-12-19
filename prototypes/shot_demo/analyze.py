@@ -19,8 +19,12 @@ import supervision as sv
 from scipy.optimize import linear_sum_assignment
 
 from kleioly_schema import Event
+from kleioly_vision import crop_descriptor, split_teams, track_descriptor
 
 DETS, SRC, OUT_VIDEO, OUT_EVENTS = sys.argv[1:5]
+# Optional: identity regime and team descriptions, e.g. colour_only "white tops|black tops"
+REGIME = sys.argv[5] if len(sys.argv) > 5 else "mixed"
+TEAM_WORDS = dict(zip("AB", sys.argv[6].split("|"), strict=False)) if len(sys.argv) > 6 else None
 
 with open(DETS) as _fh:
     data = json.load(_fh)
@@ -240,6 +244,35 @@ while i < N:
         continue
     i += 1
 
+# ---------------- team split from kit colour (doc 04; never skin tone) ----------------
+team_of: dict[int, str] = {}
+team_note = f"regime={REGIME}: team split not attempted"
+if REGIME in ("numbered", "colour_only", "pinnies"):
+    descs: dict[int, list[np.ndarray]] = {}
+    cap0 = cv2.VideoCapture(SRC)
+    idx0 = k0 = 0
+    while True:
+        ok0, im0 = cap0.read()
+        if not ok0:
+            break
+        if idx0 % data["step"] == 0:
+            if k0 % 6 == 0 and k0 < N:  # 5 samples per second is plenty for a kit colour
+                rgb = cv2.cvtColor(im0, cv2.COLOR_BGR2RGB)
+                for (x1, y1, x2, y2), tid in zip(
+                    tracks[k0].xyxy, tracks[k0].tracker_id, strict=True
+                ):
+                    crop = rgb[max(0, int(y1)) : int(y2), max(0, int(x1)) : int(x2)]
+                    if crop.shape[0] >= 40 and crop.shape[1] >= 16:
+                        descs.setdefault(int(tid), []).append(crop_descriptor(crop))
+            k0 += 1
+        idx0 += 1
+    cap0.release()
+    feats = {t: track_descriptor(d) for t, d in descs.items() if len(d) >= 3}
+    split = split_teams(REGIME, feats, TEAM_WORDS)
+    team_of = {t: a.team for t, a in split.assignments.items() if a.team}
+    team_note = f"regime={REGIME}: {len(team_of)}/{len(feats)} tracks assigned"
+print(team_note)
+
 # ---------------- events in the KLEIOLY schema ----------------
 game_id, session_id = uuid.uuid4(), uuid.uuid4()
 t0 = datetime(2026, 12, 14, tzinfo=UTC)  # nominal video start; capture_ts = t0 + video time
@@ -255,6 +288,7 @@ for n, s in enumerate(shots):
             "seq": n,
             "event_type": "shot_attempt",
             "outcome": {"made": s.made, "tracker_id": s.shooter},
+            "team_side": team_of.get(s.shooter) if s.shooter is not None else None,
             "participant_id": str(pid) if pid else None,
             "game_time": {"period": 1, "clock_ms": 0},
             "wall_time": {
@@ -273,7 +307,7 @@ for n, s in enumerate(shots):
                 "shot_logic": "image-space-0.1",
             },
             "rule_set": {"id": "fiba", "version": "2024.1"},
-            "identity_regime": "mixed",
+            "identity_regime": REGIME,
             "certification": "uncertified",
             "video_ref": {"segment_seq_range": [frames[s.start]["frame"], frames[s.end]["frame"]]},
             "review_reasons": [*reasons, "unbound_identity"],

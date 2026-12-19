@@ -23,6 +23,7 @@ members = [
     "kleioly-report",
     "kleioly-rules",
     "kleioly-schema",
+    "kleioly-vision",
     "kleioly-workspace",
 ]
 
@@ -448,6 +449,21 @@ dependencies = [
 requires-dist = [{ name = "pydantic", specifier = ">=2.9" }]
 
 [[package]]
+name = "kleioly-vision"
+version = "0.1.0"
+source = { editable = "packages/kleioly_vision" }
+dependencies = [
+    { name = "numpy" },
+    { name = "scipy" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=2.1" },
+    { name = "scipy", specifier = ">=1.14" },
+]
+
+[[package]]
 name = "kleioly-workspace"
 version = "0.0.0"
 source = { virtual = "." }
@@ -457,6 +473,7 @@ dependencies = [
     { name = "kleioly-report" },
     { name = "kleioly-rules" },
     { name = "kleioly-schema" },
+    { name = "kleioly-vision" },
 ]
 
 [package.dev-dependencies]
@@ -479,6 +496,7 @@ requires-dist = [
     { name = "kleioly-report", editable = "packages/kleioly_report" },
     { name = "kleioly-rules", editable = "packages/kleioly_rules" },
     { name = "kleioly-schema", editable = "packages/kleioly_schema" },
+    { name = "kleioly-vision", editable = "packages/kleioly_vision" },
 ]
 
 [package.metadata.requires-dev]

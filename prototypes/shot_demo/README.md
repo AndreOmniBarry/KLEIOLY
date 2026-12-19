@@ -22,9 +22,16 @@ This is a prototype. It is outside the uv workspace and outside the mypy/coverag
 - **Local CPU:** about 25× slower than real time.
 
 ```bash
-pip install torch -r requirements.txt -e ../../packages/kleioly_schema
-python detect.py VIDEO dets.json && python analyze.py dets.json VIDEO out.mp4 events.json
+pip install torch -r requirements.txt -e ../../packages/kleioly_schema -e ../../packages/kleioly_vision
+python detect.py VIDEO dets.json
+python analyze.py dets.json VIDEO out.mp4 events.json colour_only "white tops|black tops"
+python -m kleioly_report events.json report.html   # also: pip install -e ../../packages/kleioly_report
 ```
+
+The last two `analyze.py` arguments are optional: the identity regime, and the team looks as "A|B".
+Team split (`kleioly_vision.split_teams`) clusters kit colour from the torso band for `numbered`,
+`colour_only` and `pinnies`. It refuses `shirts_skins`, which needs a garment-presence model and never
+uses skin tone, and `mixed`, which needs play direction. Players it can't place stay unassigned.
 
 ## Assumptions and limits
 - Handheld or edited footage, so there is no court homography and no 2/3-point decision (doc 00 §3 court questions are still open).
