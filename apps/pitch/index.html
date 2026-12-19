@@ -1,0 +1,181 @@
+<title>KLEIOLY for coaches</title>
+<meta name="claude:search" content="A one-page pitch for basketball coaches and club management introducing KLEIOLY, a prototype that turns video from one phone on a tripod into shot stats and a game report. It shows an illustrated court with shots, what works today, how a game night runs, what a pilot team is asked for and what is promised. Like a product one-pager or sales sheet.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1220);--ink:light-dark(#111a2b,#e8edf5);--sub:light-dark(#4a5568,#a5b0c2);--line:light-dark(#e3e7ee,#223049);--card:light-dark(#f5f7fa,#121c2f);--night:#0e1a2e;--acc:#ff6b1a;--ok:light-dark(#0f7a4f,#4cd39a);--wait:light-dark(#9a5a00,#ffb35c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+h1,h2,h3{font-family:Outfit,Inter,system-ui,sans-serif;line-height:1.05;margin:0}
+.band{padding-block:clamp(32px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+.hero{background:var(--night);color:#f2f5fa;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(32px,5vw,64px))}
+.hero .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:center}
+.brand{font:700 15px Outfit,sans-serif;letter-spacing:.02em;color:var(--acc);margin-bottom:18px}
+.hero h1{font-size:clamp(34px,5vw,52px);font-weight:700}
+.hero p{color:#c3cddc;font-size:17px;max-width:34em;margin:18px 0 0}
+.pill{display:inline-block;margin-top:22px;padding:8px 14px;border-radius:999px;background:#1d2c46;color:#fff;font-size:14px}
+.pill b{color:var(--acc)}
+figure{margin:0}
+svg{display:block;width:100%;height:auto}
+figcaption{font-size:13px;color:#9fb0c8;margin-top:8px}
+h2{font-size:clamp(28px,3.4vw,40px);margin-bottom:10px}
+.lead{color:var(--sub);max-width:40em;margin:0 0 28px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.card{background:var(--card);border-radius:14px;padding:20px}
+.card h3{font-size:19px;margin-bottom:6px}
+.card p{margin:0;color:var(--sub);font-size:15px}
+.st{display:inline-block;font-size:13px;font-weight:600;margin-bottom:10px}
+.st.ok{color:var(--ok)}.st.wait{color:var(--wait)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:0;border-top:4px solid var(--acc)}
+.steps div{padding:18px 18px 4px 0}
+.steps b{display:block;font:700 44px/1 Outfit,sans-serif;color:var(--acc);margin-bottom:8px}
+.steps h3{font-size:19px;margin-bottom:4px}
+.steps p{margin:0;color:var(--sub);font-size:15px}
+.alt{background:var(--card)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:clamp(24px,4vw,56px)}
+ul.list{list-style:none;padding:0;margin:0}
+ul.list li{padding:14px 0;border-top:1px solid var(--line)}
+ul.list li b{display:block;font-size:17px}
+ul.list li span{color:var(--sub);font-size:15px}
+.free{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:baseline;margin-top:22px;padding:18px 20px;border-radius:14px;background:var(--night);color:#fff}
+.free strong{font:700 34px/1 Outfit,sans-serif;color:var(--acc)}
+.free span{color:#c3cddc}
+.next{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.next span{padding:9px 14px;border-radius:999px;border:1px solid var(--line);font-size:15px}
+footer{color:var(--sub);font-size:14px}
+@media(max-width:760px){.hero .in{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<header class="band hero">
+  <div class="in">
+    <div>
+      <div class="brand">KLEIOLY</div>
+      <h1>Every shot of your game, from one phone on a tripod.</h1>
+      <p>Film the game from half court. Afterwards you get each shot: made or missed, which team, who took it and from where, plus a one-page report your staff can read in a minute.</p>
+      <span class="pill">Working prototype · <b>looking for one pilot team</b></span>
+    </div>
+    <figure>
+      <svg id="court" viewBox="0 0 800 470" role="img" aria-label="Illustrated court seen from a phone at half court, with made and missed shots marked"></svg>
+      <figcaption>Illustration: orange dots are made shots, rings are misses.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<main>
+  <section class="band">
+    <div class="in">
+      <h2>What works today</h2>
+      <p class="lead">Built and running on test video. Accuracy has not been measured yet: that is what a pilot on your games is for.</p>
+      <div class="grid">
+        <div class="card"><span class="st ok">Built</span><h3>Shots, made or missed</h3><p>Finds the ball and the rim and decides each attempt. Free throws are logged too.</p></div>
+        <div class="card"><span class="st ok">Built</span><h3>Who shot it</h3><p>Follows players and credits the last one holding the ball. No jersey numbers needed.</p></div>
+        <div class="card"><span class="st ok">Built</span><h3>Teams by kit colour</h3><p>Splits players into teams by their tops, so it works with numbered kits, plain colours or pinnies.</p></div>
+        <div class="card"><span class="st ok">Built</span><h3>2 or 3 points</h3><p>With the phone fixed, a two-minute court setup lets it place each shot on the floor and call 2 or 3. Close calls are flagged.</p></div>
+        <div class="card"><span class="st ok">Built</span><h3>Game report</h3><p>Team totals, every shot in order, shooting by 5-minute stretch, and shooters. Reads well on a phone.</p></div>
+        <div class="card"><span class="st wait">Ready to test with you</span><h3>Recording and scorer pages</h3><p>Record straight from the iPhone, and a courtside helper logs shots on a second phone to check the system.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band alt">
+    <div class="in">
+      <h2>A game night</h2>
+      <p class="lead">No special cameras and no extra staff, only a phone, a cheap tripod and a few minutes before tip-off.</p>
+      <div class="steps">
+        <div><b>1</b><h3>Set up</h3><p>Phone on a tripod at half court, high up, landscape, with the whole court and both rims in view.</p></div>
+        <div><b>2</b><h3>Calibrate</h3><p>Tap a few court lines on one still frame. It takes about two minutes and is needed only when the camera moves.</p></div>
+        <div><b>3</b><h3>Record</h3><p>Press record and leave the phone alone for the whole game.</p></div>
+        <div><b>4</b><h3>Report</h3><p>Upload after the game and get the report back to review with your staff.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="in two">
+      <div>
+        <h2>What we ask from you</h2>
+        <ul class="list">
+          <li><b>A few games filmed</b><span>Three or four games over the pilot, ideally on the same court.</span></li>
+          <li><b>Consent from everyone filmed</b><span>Each player signs a short form, and a parent or guardian signs for under-18s. A notice goes up at the door. Anyone without consent is not filmed.</span></li>
+          <li><b>One helper on the scorer page</b><span>For the first games, so we can measure accuracy against what really happened.</span></li>
+          <li><b>Your honest view</b><span>Which numbers you would actually use, and what is missing.</span></li>
+        </ul>
+        <div class="free"><strong>Free</strong><span>Proposed pilot: no cost to the team.</span></div>
+      </div>
+      <div>
+        <h2>What we promise</h2>
+        <ul class="list">
+          <li><b>Honest numbers</b><span>Accuracy is reported for each stat separately, with its margin of error, and only after it is measured on real games. We do not quote one headline figure.</span></li>
+          <li><b>A human checks it</b><span>Automatic stats are marked as needing review until someone checks them against the video.</span></li>
+          <li><b>No face recognition</b><span>Players are told apart by kit and position only. It never uses faces or skin tone.</span></li>
+          <li><b>Your footage stays yours</b><span>It is used only under the signed consent, and you can ask for it to be deleted.</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="band alt">
+    <div class="in">
+      <h2>Coming next</h2>
+      <p class="lead">Once we have a measured baseline on your games, in this order unless you tell us otherwise:</p>
+      <div class="next"><span>Rebounds</span><span>Assists</span><span>Turnovers</span><span>Jersey numbers</span><span>Highlight clips</span><span>Shirts vs skins games</span><span>Live scores</span></div>
+    </div>
+  </section>
+</main>
+
+<footer class="band"><div class="in">KLEIOLY · prototype · December 2026</div></footer>
+
+<script>
+{
+  const svg = document.getElementById('court');
+  const NS = 'http://www.w3.org/2000/svg';
+  // court metres (u along, v across; v=-7.5 near) -> screen
+  const P = (u, v) => { const t = (v + 7.5) / 15; const hw = 385 - 165 * t; return [400 + (u / 14) * hw, 360 - 230 * t]; };
+  const el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
+  const path = pts => pts.map((p, i) => (i ? 'L' : 'M') + P(...p).map(n => n.toFixed(1)).join(' ')).join('');
+  const defs = el('defs', {});
+  defs.innerHTML = '<linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8743a"/><stop offset="1" stop-color="#d99a5b"/></linearGradient>' +
+    '<linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14233c"/><stop offset="1" stop-color="#22385c"/></linearGradient>';
+  el('rect', { x: 0, y: 0, width: 800, height: 140, fill: 'url(#wall)' });
+  el('path', { d: path([[-16, -8.6], [16, -8.6], [16, 8.6], [-16, 8.6]]) + 'Z', fill: '#8a5228' });
+  el('path', { d: path([[-14, -7.5], [14, -7.5], [14, 7.5], [-14, 7.5]]) + 'Z', fill: 'url(#wood)' });
+  // floor boards
+  for (let u = -13; u <= 13; u += 1.6) el('path', { d: path([[u, -7.5], [u, 7.5]]), stroke: '#a8682f', 'stroke-width': .6, opacity: .45 });
+  const line = (pts, w = 2.4) => el('path', { d: path(pts), fill: 'none', stroke: '#fff', 'stroke-width': w, 'stroke-linejoin': 'round', opacity: .95 });
+  line([[-14, -7.5], [14, -7.5], [14, 7.5], [-14, 7.5], [-14, -7.5]], 3);
+  line([[0, -7.5], [0, 7.5]]);
+  const circ = (cu, r, a0, a1) => { const pts = []; for (let a = a0; a <= a1 + 1e-6; a += (a1 - a0) / 48) pts.push([cu + r * Math.cos(a), r * Math.sin(a)]); return pts; };
+  line(circ(0, 1.8, 0, 2 * Math.PI));
+  for (const s of [-1, 1]) {
+    const L = 14 * s, ft = 14 - 5.8, k = 2.45, bx = s * 12.425;
+    el('path', { d: path([[L, -k], [s * ft, -k], [s * ft, k], [L, k]]) + 'Z', fill: '#ff6b1a', opacity: .28 });
+    line([[L, -k], [s * ft, -k], [s * ft, k], [L, k]]);
+    line(circ(s * ft, 1.8, -Math.PI / 2, Math.PI / 2).map(([u, v]) => [s > 0 ? 2 * s * ft - u : u, v]));
+    const phi = Math.asin(6.6 / 6.75), arc = [[L, -6.6]];
+    for (let a = -phi; a <= phi + 1e-6; a += phi / 30) arc.push([bx - s * 6.75 * Math.cos(a), 6.75 * Math.sin(a)]);
+    arc.push([L, 6.6]); line(arc);
+    // backboard and rim
+    const [rx, ry] = P(bx, 0), [bbx] = P(s * 13.2, 0);
+    el('line', { x1: bbx, y1: ry - 92, x2: bbx, y2: ry - 50, stroke: '#f2f5fa', 'stroke-width': 5, 'stroke-linecap': 'round' });
+    el('line', { x1: bbx, y1: ry - 50, x2: bbx, y2: ry, stroke: '#5a6a85', 'stroke-width': 3 });
+    el('ellipse', { cx: rx + s * 2, cy: ry - 62, rx: 12, ry: 4, fill: 'none', stroke: '#ff6b1a', 'stroke-width': 3 });
+  }
+  // illustrative shots: [u, v, made]
+  const shots = [[9.2, 0.6, 1], [6.1, -3.2, 0], [12.9, -6.9, 1], [10.6, 2.8, 1], [5.9, 3.9, 0], [11.4, -1.2, 1], [8.0, 5.6, 0], [12.4, 5.2, 1],
+    [-9.6, -1.1, 1], [-6.3, 2.4, 1], [-12.8, 6.9, 0], [-10.9, -3.0, 0], [-5.8, -4.4, 1], [-11.6, 1.6, 1], [-7.9, -6.1, 0]];
+  for (const [u, v, m] of shots) {
+    const [x, y] = P(u, v), r = 5 + 3 * (1 - (v + 7.5) / 15);
+    el('ellipse', { cx: x, cy: y + r * .55, rx: r, ry: r * .35, fill: '#000', opacity: .18 });
+    el('circle', m ? { cx: x, cy: y, r, fill: '#ff6b1a', stroke: '#fff', 'stroke-width': 1.5 } : { cx: x, cy: y, r: r - 1, fill: 'none', stroke: '#fff', 'stroke-width': 2.2 });
+  }
+  // phone on tripod, near sideline at half court
+  const tx = 400, ty = 400;
+  for (const dx of [-46, 0, 46]) el('line', { x1: tx, y1: ty, x2: tx + dx, y2: 466, stroke: '#2b3a55', 'stroke-width': 4, 'stroke-linecap': 'round' });
+  el('rect', { x: tx - 40, y: ty - 26, width: 80, height: 44, rx: 8, fill: '#1a2335', stroke: '#8fa0bd', 'stroke-width': 2 });
+  el('rect', { x: tx - 33, y: ty - 19, width: 66, height: 30, rx: 3, fill: '#2f4a73' });
+  el('circle', { cx: tx + 24, cy: ty - 11, r: 3.2, fill: '#ff6b1a' });
+}
+</script>
