@@ -1,0 +1,124 @@
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from kleioly_report import Game, ReportInputError, Shot, box, load, render, shooters, windows
+from kleioly_report.__main__ import main
+
+START = datetime(2026, 12, 14, tzinfo=UTC)
+
+
+def _scorer() -> dict[str, object]:
+    ev = [
+        {"event_type": "shot_attempt", "t_s": 12.0, "made": True, "team": "A", "player": "12"},
+        {"event_type": "shot_attempt", "t_s": 40.0, "made": False, "team": "B", "player": None},
+        {
+            "event_type": "shot_attempt",
+            "t_s": 330.0,
+            "made": True,
+            "team": "B",
+            "player": "<b>7</b>",
+        },
+        {
+            "event_type": "free_throw",
+            "t_s": 335.0,
+            "made": False,
+            "team": "B",
+            "player": "<b>7</b>",
+        },
+        {"event_type": "shot_attempt", "t_s": 50.0, "made": True, "team": "A", "deleted": True},
+        {"event_type": "rebound", "t_s": 41.0, "team": "A"},
+    ]
+    return {
+        "format": "kleioly-scorer-log/1",
+        "teams": {"A": "White", "B": "Black & Co"},
+        "events": ev,
+    }
+
+
+def _events(cert: str = "uncertified") -> dict[str, object]:
+    ev = [
+        {
+            "event_type": "shot_attempt",
+            "certification": cert,
+            "wall_time": {"capture_ts": (START + timedelta(seconds=t)).isoformat()},
+            "outcome": {"made": m},
+        }
+        for t, m in [(5.0, True), (2.0, False)]
+    ] + [{"event_type": "foul", "wall_time": {"capture_ts": START.isoformat()}}]
+    return {"video_start": START.isoformat(), "events": ev}
+
+
+def test_scorer_log_skips_deleted_and_other_types() -> None:
+    g = load(_scorer())
+    assert g.source == "scorer"
+    assert len(g.shots) == 4
+    assert [s.t_s for s in g.shots] == sorted(s.t_s for s in g.shots)
+    b = box(g.shots)
+    assert (b.fgm, b.fga, b.ftm, b.fta) == (2, 3, 0, 1)
+
+
+def test_events_source_sorted_and_uncertified() -> None:
+    g = load(_events())
+    assert g.source == "auto"
+    assert [s.t_s for s in g.shots] == [2.0, 5.0]
+    assert g.shots[0].team == "?"
+    assert not g.certified
+    assert load(_events("certified")).certified
+
+
+def test_load_rejects_unknown() -> None:
+    with pytest.raises(ReportInputError):
+        load({"something": 1})
+
+
+def test_windows_and_shooters() -> None:
+    g = load(_scorer())
+    w = windows(g)
+    assert [round(s) for s, _ in w] == [0, 300]
+    assert (w[0][1].fgm, w[0][1].fga) == (1, 2)
+    rows = shooters(g)
+    assert rows[0][1] == "<b>7</b>"
+    assert (rows[0][2].fga, rows[0][2].fta) == (1, 1)
+    assert windows(Game("scorer", (), {})) == []
+
+
+def test_render_escapes_and_labels_source() -> None:
+    html = render(load(_scorer()), title="Final <x>", subtitle="Rec centre")
+    assert "&lt;b&gt;7&lt;/b&gt;" in html
+    assert "<b>7</b>" not in html
+    assert "Black &amp; Co" in html
+    assert "Final &lt;x&gt;" in html
+    assert "courtside scorer log" in html
+    assert "2 of 3 shots made (67%)" in html
+    assert "Named shooters" in html
+
+
+def test_render_auto_and_empty() -> None:
+    html = render(load(_events()))
+    assert "uncertified, needs review" in html
+    assert "Team not identified" in html
+    assert "Named shooters" not in html
+    assert "certified" in render(load(_events("certified")))
+    empty = render(Game("auto", (), {}))
+    assert "0 of 0 shots made (–)" in empty
+
+
+def test_render_long_game_axis() -> None:
+    shots = tuple(
+        Shot(t_s=float(t), made=t % 2 == 0, kind="fg", team="A") for t in range(0, 2400, 60)
+    )
+    html = render(Game("scorer", shots, {"A": "White"}))
+    assert "40:00" in html or "35:00" in html
+
+
+def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    src, out = tmp_path / "log.json", tmp_path / "r.html"
+    src.write_text(json.dumps(_scorer()))
+    assert main([str(src), str(out), "--title", "T"]) == 0
+    assert out.read_text().startswith("<!doctype html>")
+    assert "4 shots" in capsys.readouterr().out
+    src.write_text("{}")
+    assert main([str(src), str(out)]) == 2

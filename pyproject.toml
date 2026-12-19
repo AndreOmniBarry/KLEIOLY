@@ -8,6 +8,7 @@ dependencies = [
     "kleioly-rules",
     "kleioly-analytics",
     "kleioly-eval",
+    "kleioly-report",
 ]
 
 [dependency-groups]
@@ -34,6 +35,7 @@ kleioly-schema = { workspace = true }
 kleioly-rules = { workspace = true }
 kleioly-analytics = { workspace = true }
 kleioly-eval = { workspace = true }
+kleioly-report = { workspace = true }
 
 [tool.ruff]
 line-length = 100
@@ -44,10 +46,11 @@ select = ["E", "F", "W", "I", "B", "UP", "N", "S", "C4", "SIM", "RUF", "PT", "PL
 ignore = ["PLR0913", "PLR2004"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["kleioly_schema", "kleioly_rules", "kleioly_analytics", "kleioly_eval"]
+known-first-party = ["kleioly_schema", "kleioly_rules", "kleioly_analytics", "kleioly_eval", "kleioly_report"]
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/**" = ["S101", "PLR2004"]
+"**/tests/**" = ["S101", "PLR2004", "RUF001"]
+"packages/kleioly_report/src/kleioly_report/render.py" = ["E501", "RUF001"]  # HTML/CSS strings; en dash is intended
 
 [tool.mypy]
 strict = true
@@ -66,7 +69,7 @@ testpaths = ["packages", "eval/harness", "tools"]
 
 [tool.coverage.run]
 branch = true
-source = ["kleioly_schema", "kleioly_rules", "kleioly_analytics", "kleioly_eval"]
+source = ["kleioly_schema", "kleioly_rules", "kleioly_analytics", "kleioly_eval", "kleioly_report"]
 
 [tool.coverage.report]
 fail_under = 90

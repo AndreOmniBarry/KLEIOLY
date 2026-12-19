@@ -20,6 +20,7 @@ resolution-markers = [
 members = [
     "kleioly-analytics",
     "kleioly-eval",
+    "kleioly-report",
     "kleioly-rules",
     "kleioly-schema",
     "kleioly-workspace",
@@ -406,6 +407,17 @@ requires-dist = [
 ]
 
 [[package]]
+name = "kleioly-report"
+version = "0.1.0"
+source = { editable = "packages/kleioly_report" }
+dependencies = [
+    { name = "kleioly-analytics" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "kleioly-analytics", editable = "packages/kleioly_analytics" }]
+
+[[package]]
 name = "kleioly-rules"
 version = "0.1.0"
 source = { editable = "packages/kleioly_rules" }
@@ -442,6 +454,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "kleioly-analytics" },
     { name = "kleioly-eval" },
+    { name = "kleioly-report" },
     { name = "kleioly-rules" },
     { name = "kleioly-schema" },
 ]
@@ -463,6 +476,7 @@ dev = [
 requires-dist = [
     { name = "kleioly-analytics", editable = "packages/kleioly_analytics" },
     { name = "kleioly-eval", editable = "eval/harness" },
+    { name = "kleioly-report", editable = "packages/kleioly_report" },
     { name = "kleioly-rules", editable = "packages/kleioly_rules" },
     { name = "kleioly-schema", editable = "packages/kleioly_schema" },
 ]
