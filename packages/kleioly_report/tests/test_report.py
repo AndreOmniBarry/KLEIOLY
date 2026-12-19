@@ -4,7 +4,17 @@ from pathlib import Path
 
 import pytest
 
-from kleioly_report import Game, ReportInputError, Shot, box, load, render, shooters, windows
+from kleioly_report import (
+    Game,
+    ReportInputError,
+    Shot,
+    box,
+    load,
+    points_known,
+    render,
+    shooters,
+    windows,
+)
 from kleioly_report.__main__ import main
 
 START = datetime(2026, 12, 14, tzinfo=UTC)
@@ -122,3 +132,30 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert "4 shots" in capsys.readouterr().out
     src.write_text("{}")
     assert main([str(src), str(out)]) == 2
+
+
+def test_points_only_when_every_field_goal_is_located() -> None:
+    doc = _events()
+    evs = doc["events"]
+    assert isinstance(evs, list)
+    evs[0]["outcome"] |= {"points_value": 3}
+    g = load(doc)
+    assert not points_known(g)
+    assert "points" not in render(g).split("<main")[0]
+    evs[1]["outcome"] |= {"points_value": 2}
+    evs.append(
+        {
+            "event_type": "free_throw",
+            "wall_time": {"capture_ts": START.isoformat()},
+            "outcome": {"made": True, "points_value": 9},
+        }
+    )
+    g = load(doc)
+    assert points_known(g)
+    assert [s.value for s in g.shots] == [None, 2, 3]
+    b = box(g.shots)
+    assert (b.long_m, b.long_a, b.points()) == (1, 1, 4)
+    html = render(g)
+    assert "4 points" in html
+    assert "3-pointers" in html
+    assert not points_known(Game("auto", (), {}))

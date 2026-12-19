@@ -1,14 +1,18 @@
 """Stage 2: tracking, rim/ball fusion, shot attempt + make/miss + shooter, annotated video, events.
 
-Image-space baseline for a handheld clip (no court calibration possible). Every output is
+Image-space baseline. With a court calibration from apps/calibrate-web (fixed camera only), each
+shot also gets a court position from the shooter's feet and a 2-or-3 estimate. Every output is
 uncertified and marked for review; this is a demonstration of the pipeline, not a measured result.
+
+    python analyze.py DETS VIDEO OUT_VIDEO OUT_EVENTS [--regime colour_only --teams "white|black"]
+                      [--calibration court-calibration.json]
 """
 
 from __future__ import annotations
 
+import argparse
 import itertools
 import json
-import sys
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -18,13 +22,32 @@ import numpy as np
 import supervision as sv
 from scipy.optimize import linear_sum_assignment
 
+from kleioly_rules.ruleset import load as load_rules
 from kleioly_schema import Event
-from kleioly_vision import crop_descriptor, split_teams, track_descriptor
+from kleioly_vision import Calibration, crop_descriptor, locate_shot, split_teams, track_descriptor
 
-DETS, SRC, OUT_VIDEO, OUT_EVENTS = sys.argv[1:5]
-# Optional: identity regime and team descriptions, e.g. colour_only "white tops|black tops"
-REGIME = sys.argv[5] if len(sys.argv) > 5 else "mixed"
-TEAM_WORDS = dict(zip("AB", sys.argv[6].split("|"), strict=False)) if len(sys.argv) > 6 else None
+_ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+for _name in ("dets", "video", "out_video", "out_events"):
+    _ap.add_argument(_name)
+# Older positional form: REGIME then "A|B" team words.
+_ap.add_argument("legacy", nargs="*", help=argparse.SUPPRESS)
+_ap.add_argument("--regime", default=None, help="identity regime (default mixed)")
+_ap.add_argument("--teams", default=None, help='team looks as "A|B", e.g. "white tops|black tops"')
+_ap.add_argument("--calibration", default=None, help="court-calibration.json (fixed camera)")
+_ap.add_argument("--rules", default=None, help="rule set; default: the calibration's, else fiba")
+_args = _ap.parse_args()
+DETS, SRC, OUT_VIDEO, OUT_EVENTS = _args.dets, _args.video, _args.out_video, _args.out_events
+REGIME = _args.regime or (_args.legacy[0] if _args.legacy else "mixed")
+_teams = _args.teams or (_args.legacy[1] if len(_args.legacy) > 1 else None)
+TEAM_WORDS = dict(zip("AB", _teams.split("|"), strict=False)) if _teams else None
+CAL_DOC = None
+if _args.calibration:
+    with open(_args.calibration) as _fh:
+        CAL_DOC = json.load(_fh)
+RULES = load_rules(_args.rules or (CAL_DOC or {}).get("rule_set") or "fiba")
+CAL = Calibration.from_json(CAL_DOC, RULES) if CAL_DOC else None
+if CAL:
+    print(f"court calibration: {CAL.n_landmarks} taps, residual {CAL.residual_m:.2f} m")
 
 with open(DETS) as _fh:
     data = json.load(_fh)
@@ -180,6 +203,7 @@ class Shot:
     end: int = -1
     made: bool | None = None
     shooter: int | None = None
+    foot: tuple[float, float] | None = None  # shooter's feet (box bottom-centre) when last holding
     reasons: list[str] = field(default_factory=list)
 
 
@@ -192,8 +216,8 @@ def rel(i: int) -> tuple[float, float, float] | None:
     return (ball[i, 0] - cx) / w, (ball[i, 1] - rim[i, 1]) / w, w
 
 
-def holder(i: int) -> int | None:
-    """Track id whose upper body contains the ball at frame i."""
+def holder(i: int) -> tuple[int, tuple[float, float]] | None:
+    """Track id whose upper body contains the ball at frame i, and that player's feet."""
     if np.isnan(ball[i, 0]) or len(tracks[i]) == 0:
         return None
     bx, by = ball[i, :2]
@@ -203,7 +227,7 @@ def holder(i: int) -> int | None:
         if x1 - pad <= bx <= x2 + pad and y1 - 0.15 * (y2 - y1) <= by <= y1 + 0.6 * (y2 - y1):
             d = abs(bx - (x1 + x2) / 2)
             if d < best_d:
-                best, best_d = int(tid), d
+                best, best_d = (int(tid), (float(x1 + x2) / 2, float(y2))), d
     return best
 
 
@@ -217,7 +241,7 @@ while i < N:
         for j in range(i, max(0, i - int(2.5 * fps)), -1):
             h = holder(j)
             if h is not None:
-                s.shooter = h
+                s.shooter, s.foot = h
                 break
         if s.shooter is None:
             s.reasons.append("shooter_not_seen")
@@ -281,13 +305,28 @@ events = []
 for n, s in enumerate(shots):
     pid = participants.setdefault(s.shooter, uuid.uuid4()) if s.shooter is not None else None
     reasons = ["occluded_release"] if "shooter_not_seen" in s.reasons else []
+    outcome: dict[str, object] = {"made": s.made, "tracker_id": s.shooter}
+    court_xy, conf = None, {"overall": 0.5}
+    if CAL and s.foot:
+        # Detections are in source pixels; the calibration frame may be a different size.
+        fx = s.foot[0] * CAL.image_size[0] / data["width"]
+        fy = s.foot[1] * CAL.image_size[1] / data["height"]
+        loc = locate_shot(CAL, (fx, fy), RULES)
+        if abs(loc.x_m) <= 16 and abs(loc.y_m) <= 9:
+            court_xy = {"x_m": loc.x_m, "y_m": loc.y_m, "sigma_m": loc.sigma_m}
+            p3 = loc.zone.p_long_range
+            outcome |= {"points_value": 3 if p3 >= 0.5 else 2, "p_three": round(p3, 4)}
+            conf["location"] = round(max(p3, 1 - p3), 4)
+            if loc.zone.needs_review:
+                reasons.append("foot_on_line")
     ev = Event.model_validate(
         {
             "event_id": str(uuid.uuid4()),
             "game_id": str(game_id),
             "seq": n,
             "event_type": "shot_attempt",
-            "outcome": {"made": s.made, "tracker_id": s.shooter},
+            "outcome": outcome,
+            "court_xy": court_xy,
             "team_side": team_of.get(s.shooter) if s.shooter is not None else None,
             "participant_id": str(pid) if pid else None,
             "game_time": {"period": 1, "clock_ms": 0},
@@ -296,7 +335,7 @@ for n, s in enumerate(shots):
                 "session_id": str(session_id),
                 "frame_index": frames[s.start]["frame"],
             },
-            "confidence": {"overall": 0.5},
+            "confidence": conf,
             "source": "auto",
             "status": "needs_review",
             "actor": {"kind": "model", "id": "demo-baseline-0.1"},
@@ -305,8 +344,9 @@ for n, s in enumerate(shots):
                 "rim": "owlv2-base-zero-shot",
                 "tracker": "iou-hungarian-0.1",
                 "shot_logic": "image-space-0.1",
+                **({"court": "homography-dlt-0.1"} if CAL else {}),
             },
-            "rule_set": {"id": "fiba", "version": "2024.1"},
+            "rule_set": {"id": RULES.id, "version": RULES.version},
             "identity_regime": REGIME,
             "certification": "uncertified",
             "video_ref": {"segment_seq_range": [frames[s.start]["frame"], frames[s.end]["frame"]]},

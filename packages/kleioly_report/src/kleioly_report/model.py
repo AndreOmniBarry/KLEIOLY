@@ -1,7 +1,7 @@
 """Shots from either source (auto events or a scorer log), and team box lines built from them.
 
-Points are not computed: telling 2s from 3s needs court calibration, which handheld footage and the
-current prototype do not have. The report shows makes and attempts instead of guessing.
+Points need every field goal's 2-or-3 value, which only a calibrated fixed camera gives
+(``outcome.points_value``). Without it the report shows makes and attempts instead of guessing.
 """
 
 from __future__ import annotations
@@ -31,6 +31,8 @@ class Shot:
     kind: Kind
     team: str = UNKNOWN_TEAM
     player: str | None = None
+    value: int | None = None
+    """2 or 3 for a located field goal; None when unknown (and for free throws)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,6 +77,7 @@ def from_events(doc: Mapping[str, Any]) -> Game:
             continue
         certified &= e.get("certification") == "certified"
         outcome = e.get("outcome") or {}
+        value = outcome.get("points_value") if kind == "fg" else None
         ts = datetime.fromisoformat(e["wall_time"]["capture_ts"])
         shots.append(
             Shot(
@@ -82,6 +85,7 @@ def from_events(doc: Mapping[str, Any]) -> Game:
                 made=bool(outcome.get("made")),
                 kind=kind,
                 team=str(e.get("team_side") or UNKNOWN_TEAM),
+                value=int(value) if value in (2, 3) else None,
             )
         )
     return Game("auto", tuple(sorted(shots, key=lambda s: s.t_s)), {}, certified and bool(shots))
@@ -99,8 +103,21 @@ def box(shots: Iterable[Shot]) -> BoxLine:
     shots = list(shots)  # may be a generator: read it once
     fg = [s for s in shots if s.kind == "fg"]
     ft = [s for s in shots if s.kind == "ft"]
+    long = [s for s in fg if s.value == 3]
     fgm, ftm = sum(s.made for s in fg), sum(s.made for s in ft)
-    return BoxLine(fgm=fgm, fga=len(fg), ftm=ftm, fta=len(ft))
+    return BoxLine(
+        fgm=fgm,
+        fga=len(fg),
+        long_m=sum(s.made for s in long),
+        long_a=len(long),
+        ftm=ftm,
+        fta=len(ft),
+    )
+
+
+def points_known(game: Game) -> bool:
+    """True when every field goal has a 2-or-3 value, so points can be totalled honestly."""
+    return bool(game.shots) and all(s.value is not None for s in game.shots if s.kind == "fg")
 
 
 def team_keys(game: Game) -> list[str]:

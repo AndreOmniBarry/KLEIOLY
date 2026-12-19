@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KLEIOLY court calibration</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0f14;--panel:#151b23;--line:#2a3340;--ink:#eef2f6;--dim:#9aa6b2;--hot:#ffd23f;--ok:#2fbf71;--bad:#ff5a4f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{font-size:24px;margin:6px 0}
+p{color:var(--dim);margin:0 0 8px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}
+label{font-size:13px;color:var(--dim);display:block;margin-bottom:4px}
+select,input[type=file]{font:16px system-ui;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:#0e131a;color:var(--ink);max-width:100%}
+button{font:600 16px system-ui;min-height:44px;padding:0 14px;border-radius:10px;border:0;background:#2a3340;color:var(--ink);cursor:pointer}
+button.go{background:#2d6cdf}
+button:focus-visible,select:focus-visible{outline:3px solid #7cc4ff;outline-offset:2px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px}
+@media(max-width:820px){.main{grid-template-columns:minmax(0,1fr)}}
+#stage{position:relative;background:#000;border-radius:12px;overflow:hidden;touch-action:manipulation;min-height:200px}
+#stage img{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none}
+#stage svg{position:absolute;inset:0;width:100%;height:100%}
+#empty{padding:40px 20px;text-align:center;color:var(--dim)}
+ol{list-style:none;margin:0;padding:0;background:var(--panel);border-radius:12px;max-height:70vh;overflow:auto}
+li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px}
+li.cur{background:#22324a;outline:2px solid #2d6cdf;outline-offset:-2px}
+li .r{font:600 13px ui-monospace,monospace;color:var(--dim)}
+li .r.ok{color:var(--ok)}li .r.bad{color:var(--bad)}
+li button{min-height:32px;font-size:13px;padding:0 8px}
+#status{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--panel);font-size:15px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Court calibration</h1>
+  <p>Use one still from the <b>fixed</b> camera (a screenshot of the video works). Pick a landmark on the right, then tap exactly where it is on the floor. Tap at least 4 spread-out landmarks; 6 or more is better. Yellow lines show the court the taps imply, and they should sit on the real lines.</p>
+  <div class="bar">
+    <div><label for="file">Frame from the camera</label><input id="file" type="file" accept="image/*"></div>
+    <div><label for="rules">Court</label>
+      <select id="rules"><option value="fiba">FIBA</option><option value="nba">NBA</option><option value="ncaa_m">NCAA men</option><option value="ncaa_w">NCAA women</option></select></div>
+    <button id="undo">Clear selected tap</button>
+    <button id="save" class="go">Save calibration</button>
+  </div>
+  <div class="main">
+    <div>
+      <div id="stage"><div id="empty">Choose a frame to start.</div></div>
+      <div id="status">Left and right are as the camera sees them; "near" is the sideline closest to the camera.</div>
+    </div>
+    <ol id="list"></ol>
+  </div>
+</div>
+
+<!-- Court sizes mirrored from packages/kleioly_rules data (checked by a test). -->
+<script type="application/json" id="courts">
+{"fiba": {"length_m": 28.0, "width_m": 15.0, "basket_center_from_endline_m": 1.575, "three_point_arc_radius_m": 6.75, "three_point_corner_distance_m": 6.6, "key_width_m": 4.9, "free_throw_line_from_endline_m": 5.8}, "nba": {"length_m": 28.65, "width_m": 15.24, "basket_center_from_endline_m": 1.6002, "three_point_arc_radius_m": 7.239, "three_point_corner_distance_m": 6.7056, "key_width_m": 4.8768, "free_throw_line_from_endline_m": 5.7912}, "ncaa_m": {"length_m": 28.65, "width_m": 15.24, "basket_center_from_endline_m": 1.6002, "three_point_arc_radius_m": 6.75, "three_point_corner_distance_m": 6.6, "key_width_m": 3.6576, "free_throw_line_from_endline_m": 5.7912}, "ncaa_w": {"length_m": 28.65, "width_m": 15.24, "basket_center_from_endline_m": 1.6002, "three_point_arc_radius_m": 6.75, "three_point_corner_distance_m": 6.6, "key_width_m": 3.6576, "free_throw_line_from_endline_m": 5.7912}}
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const COURTS = JSON.parse($("courts").textContent);
+const NS = "http://www.w3.org/2000/svg";
+let img = null, natW = 0, natH = 0, cur = null, fileName = "";
+const taps = {}; // name -> [px, py] in natural image pixels
+
+// Same names and coordinates as kleioly_vision.court.landmarks()
+function landmarks(c) {
+  const L = c.length_m / 2, Wd = c.width_m / 2, k = c.key_width_m / 2, ft = c.free_throw_line_from_endline_m, cn = c.three_point_corner_distance_m;
+  const out = {};
+  for (const [end, sx] of [["left", -1], ["right", 1]]) {
+    for (const [side, sy] of [["near", -1], ["far", 1]]) {
+      out[`${end} baseline / ${side} sideline`] = [sx * L, sy * Wd];
+      out[`${end} baseline / ${side} edge of key`] = [sx * L, sy * k];
+      out[`${end} free-throw line / ${side} edge of key`] = [sx * (L - ft), sy * k];
+      out[`${end} baseline / ${side} corner-three line`] = [sx * L, sy * cn];
+    }
+  }
+  out["half-court line / near sideline"] = [0, -Wd];
+  out["half-court line / far sideline"] = [0, Wd];
+  out["centre of court"] = [0, 0];
+  return out;
+}
+const court = () => COURTS[$("rules").value];
+
+// ---- homography: least squares DLT with h33 = 1 (normal equations, Gaussian elimination)
+function solve(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    if (Math.abs(M[p][c]) < 1e-12) return null;
+    [M[c], M[p]] = [M[p], M[c]];
+    for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+function norm(pts) {
+  const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  const d = pts.reduce((a, p) => a + Math.hypot(p[0] - cx, p[1] - cy), 0) / pts.length || 1;
+  const s = Math.SQRT2 / d;
+  return {T: [[s, 0, -s * cx], [0, s, -s * cy], [0, 0, 1]], f: p => [s * (p[0] - cx), s * (p[1] - cy)]};
+}
+const mul = (A, B) => A.map(r => B[0].map((_, j) => r.reduce((a, v, k) => a + v * B[k][j], 0)));
+function inv3(m) {
+  const [a, b, c] = m[0], [d, e, f] = m[1], [g, h, i] = m[2];
+  const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g, det = a * A + b * B + c * C;
+  return [[A / det, -(b * i - c * h) / det, (b * f - c * e) / det], [B / det, (a * i - c * g) / det, -(a * f - c * d) / det], [C / det, -(a * h - b * g) / det, (a * e - b * d) / det]];
+}
+function fit(src, dst) { // returns H with dst ~ H src
+  const ns = norm(src), nd = norm(dst), A = [], b = [];
+  src.forEach((p, i) => {
+    const [x, y] = ns.f(p), [u, v] = nd.f(dst[i]);
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+  });
+  const At = A[0].map((_, j) => A.map(r => r[j]));
+  const h = solve(mul(At, A), At.map(r => r.reduce((a, v, k) => a + v * b[k], 0)));
+  if (!h) return null;
+  const Hn = [[h[0], h[1], h[2]], [h[3], h[4], h[5]], [h[6], h[7], 1]];
+  const H = mul(mul(inv3(nd.T), Hn), ns.T);
+  return H.map(r => r.map(v => v / H[2][2]));
+}
+const apply = (H, [x, y]) => { const w = H[2][0] * x + H[2][1] * y + H[2][2]; return [(H[0][0] * x + H[0][1] * y + H[0][2]) / w, (H[1][0] * x + H[1][1] * y + H[1][2]) / w]; };
+
+// ---- court lines in court metres, as polylines
+function courtLines(c) {
+  const L = c.length_m / 2, W = c.width_m / 2, k = c.key_width_m / 2, ft = c.free_throw_line_from_endline_m;
+  const lines = [[[-L, -W], [L, -W], [L, W], [-L, W], [-L, -W]], [[0, -W], [0, W]]];
+  for (const sx of [-1, 1]) {
+    lines.push([[sx * L, -k], [sx * (L - ft), -k], [sx * (L - ft), k], [sx * L, k]]);
+    const bx = sx * (L - c.basket_center_from_endline_m), R = c.three_point_arc_radius_m, cn = c.three_point_corner_distance_m;
+    const u0 = Math.sqrt(R * R - cn * cn), arc = [[sx * L, -cn], [bx - sx * u0, -cn]];
+    const phi = Math.atan2(cn, u0);
+    for (let t = -phi; t <= phi + 1e-9; t += phi / 24) arc.push([bx - sx * R * Math.cos(t), R * Math.sin(t)]);
+    arc.push([sx * L, cn]);
+    lines.push(arc);
+  }
+  return lines;
+}
+
+function draw() {
+  const stage = $("stage");
+  stage.querySelector("svg")?.remove();
+  if (!img) return;
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${natW} ${natH}`);
+  const lm = landmarks(court()), names = Object.keys(taps);
+  const sw = Math.max(2, natW / 500);
+  let H = null, Hi = null;
+  if (names.length >= 4) {
+    H = fit(names.map(n => lm[n]), names.map(n => taps[n])); // court -> image
+    Hi = H && fit(names.map(n => taps[n]), names.map(n => lm[n])); // image -> court
+  }
+  if (H) {
+    for (const line of courtLines(court())) {
+      const pts = line.map(p => apply(H, p));
+      if (pts.some(p => !isFinite(p[0]) || !isFinite(p[1]))) continue;
+      const pl = document.createElementNS(NS, "polyline");
+      pl.setAttribute("points", pts.map(p => p.join(",")).join(" "));
+      pl.setAttribute("fill", "none"); pl.setAttribute("stroke", "#ffd23f"); pl.setAttribute("stroke-width", sw); pl.setAttribute("stroke-opacity", ".85");
+      svg.append(pl);
+    }
+  }
+  for (const [n, [x, y]] of Object.entries(taps)) {
+    const g = document.createElementNS(NS, "g");
+    const c1 = document.createElementNS(NS, "circle");
+    c1.setAttribute("cx", x); c1.setAttribute("cy", y); c1.setAttribute("r", sw * 4);
+    c1.setAttribute("fill", n === cur ? "#2d6cdf" : "#ff5a4f"); c1.setAttribute("stroke", "#fff"); c1.setAttribute("stroke-width", sw);
+    g.append(c1); svg.append(g);
+  }
+  stage.append(svg);
+  renderList(Hi, lm);
+}
+
+function renderList(Hi, lm) {
+  const list = $("list");
+  list.replaceChildren();
+  let worst = 0, sum = 0, n = 0;
+  for (const name of Object.keys(lm)) {
+    const li = document.createElement("li");
+    if (name === cur) li.className = "cur";
+    const t = document.createElement("span"); t.textContent = name;
+    const r = document.createElement("span"); r.className = "r";
+    if (taps[name]) {
+      if (Hi && Object.keys(taps).length > 4) {
+        const [x, y] = apply(Hi, taps[name]);
+        const e = Math.hypot(x - lm[name][0], y - lm[name][1]);
+        worst = Math.max(worst, e); sum += e * e; n++;
+        r.textContent = `${(e * 100).toFixed(0)} cm`;
+        r.classList.add(e < 0.3 ? "ok" : "bad");
+      } else r.textContent = "tapped";
+    }
+    li.append(t, r);
+    li.onclick = () => { cur = name; draw(); };
+    list.append(li);
+  }
+  const k = Object.keys(taps).length;
+  const rms = n ? Math.sqrt(sum / n) : null;
+  $("status").textContent = k < 4 ? `${k} of at least 4 landmarks tapped. ${cur ? "Now tap: " + cur : "Pick a landmark on the right."}`
+    : k === 4 ? "4 landmarks: lines drawn, but add 1-2 more so mistakes can be caught."
+    : rms < 0.3 ? `Good fit: landmarks agree within ${(rms * 100).toFixed(0)} cm (RMS). Check the yellow lines, then Save.`
+    : `Landmarks disagree by ${(rms * 100).toFixed(0)} cm (RMS). Re-tap the red ones.`;
+}
+
+$("file").onchange = () => {
+  const f = $("file").files[0];
+  if (!f) return;
+  fileName = f.name;
+  const url = URL.createObjectURL(f);
+  const im = new Image();
+  im.onload = () => {
+    img = im; natW = im.naturalWidth; natH = im.naturalHeight;
+    const stage = $("stage"); stage.replaceChildren(im);
+    for (const k of Object.keys(taps)) delete taps[k];
+    cur = Object.keys(landmarks(court()))[0];
+    draw();
+  };
+  im.src = url;
+};
+
+$("stage").addEventListener("click", e => {
+  if (!img || !cur) return;
+  const r = $("stage").getBoundingClientRect();
+  taps[cur] = [(e.clientX - r.left) * natW / r.width, (e.clientY - r.top) * natH / r.height];
+  const names = Object.keys(landmarks(court()));
+  const next = names.slice(names.indexOf(cur) + 1).find(n => !taps[n]);
+  cur = next || cur;
+  draw();
+});
+$("rules").onchange = () => { for (const k of Object.keys(taps)) delete taps[k]; draw(); };
+$("undo").onclick = () => { if (cur) delete taps[cur]; draw(); };
+$("save").onclick = () => {
+  if (Object.keys(taps).length < 4) { $("status").textContent = "Tap at least 4 landmarks first."; return; }
+  const doc = {format: "kleioly-court-calibration/1", rule_set: $("rules").value, image_size: [natW, natH], frame: fileName,
+    created: new Date().toISOString(), taps: Object.entries(taps).map(([name, [px, py]]) => ({name, px: +px.toFixed(1), py: +py.toFixed(1)}))};
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 1)], {type: "application/json"}));
+  a.download = "court-calibration.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+draw();
+}
+</script>
+</body>
+</html>

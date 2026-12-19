@@ -24,17 +24,22 @@ This is a prototype. It is outside the uv workspace and outside the mypy/coverag
 ```bash
 pip install torch -r requirements.txt -e ../../packages/kleioly_schema -e ../../packages/kleioly_vision
 python detect.py VIDEO dets.json
-python analyze.py dets.json VIDEO out.mp4 events.json colour_only "white tops|black tops"
+python analyze.py dets.json VIDEO out.mp4 events.json --regime colour_only --teams "white tops|black tops"
+# fixed camera only: add --calibration court-calibration.json (from apps/calibrate-web)
 python -m kleioly_report events.json report.html   # also: pip install -e ../../packages/kleioly_report
 ```
 
-The last two `analyze.py` arguments are optional: the identity regime, and the team looks as "A|B".
+`--regime` and `--teams` are optional: the identity regime, and the team looks as "A|B". The older
+positional form (`... events.json colour_only "white|black"`) still works.
+`--calibration` adds each shot's court position and a 2-or-3 estimate from the shooter's feet, and
+the report then shows points. `--rules` overrides the calibration's rule set.
 Team split (`kleioly_vision.split_teams`) clusters kit colour from the torso band for `numbered`,
 `colour_only` and `pinnies`. It refuses `shirts_skins`, which needs a garment-presence model and never
 uses skin tone, and `mixed`, which needs play direction. Players it can't place stay unassigned.
 
 ## Assumptions and limits
-- Handheld or edited footage, so there is no court homography and no 2/3-point decision (doc 00 §3 court questions are still open).
+- Handheld or edited footage cannot be calibrated, so it gets no 2/3-point decision. A fixed camera can be (apps/calibrate-web). The court questions in doc 00 §3 are still open, so the key and free-throw sizes are unverified.
+- Shot position uses the shooter's feet at the last frame they held the ball, not the release frame. Jump shots and hidden feet make it less reliable.
 - No re-identification: track ids restart at camera cuts. No jersey-number reading. No face or skin-tone signal is used.
 - Pretrained COCO and OWLv2 weights only. Nothing has been fine-tuned yet.
 

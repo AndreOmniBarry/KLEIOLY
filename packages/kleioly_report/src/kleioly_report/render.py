@@ -5,7 +5,15 @@ from __future__ import annotations
 from html import escape
 
 from kleioly_analytics.box import BoxLine, fg_pct, ft_pct
-from kleioly_report.model import UNKNOWN_TEAM, Game, box, shooters, team_keys, windows
+from kleioly_report.model import (
+    UNKNOWN_TEAM,
+    Game,
+    box,
+    points_known,
+    shooters,
+    team_keys,
+    windows,
+)
 
 PALETTE = ("#1240e0", "#e0571b", "#0f8a5f", "#8a2be2")
 
@@ -59,13 +67,19 @@ def _team_name(game: Game, key: str) -> str:
     return game.teams.get(key) or f"Team {key}"
 
 
-def _team_card(name: str, colour: str, b: BoxLine) -> str:
+def _team_card(name: str, colour: str, b: BoxLine, with_points: bool) -> str:
+    pts = (
+        f'<div><span class="sub">Points</span><strong>{b.points()}</strong></div>'
+        f'<div><span class="sub">3-pointers</span><strong>{b.long_m}/{b.long_a}</strong></div>'
+        if with_points
+        else ""
+    )
     return (
         f'<div class="card"><h2><span class="dot" style="background:{colour}"></span>{escape(name)}</h2>'
         f'<div class="big">{_pct(fg_pct(b))}</div><div class="sub">field-goal percentage</div>'
         f'<div class="kv"><div><span class="sub">Made</span><strong>{b.fgm}</strong></div>'
         f'<div><span class="sub">Shots</span><strong>{b.fga}</strong></div>'
-        f'<div><span class="sub">Free throws</span><strong>{b.ftm}/{b.fta}</strong></div></div></div>'
+        f'<div><span class="sub">Free throws</span><strong>{b.ftm}/{b.fta}</strong></div>{pts}</div></div>'
     )
 
 
@@ -140,6 +154,7 @@ def _shooters(game: Game) -> str:
 
 def render(game: Game, title: str = "Game report", subtitle: str = "") -> str:
     keys = team_keys(game) or [UNKNOWN_TEAM]
+    with_points = points_known(game)
     total = box(game.shots)
     if game.source == "scorer":
         tag = "Source: courtside scorer log (manual)"
@@ -152,10 +167,19 @@ def render(game: Game, title: str = "Game report", subtitle: str = "") -> str:
             _team_name(game, k),
             PALETTE[i % len(PALETTE)],
             box(s for s in game.shots if s.team == k),
+            with_points,
         )
         for i, k in enumerate(keys)
     )
     headline = f"{total.fgm} of {total.fga} shots made ({_pct(fg_pct(total))})"
+    if with_points:
+        headline += f" · {total.points()} points"
+    note = (
+        "Points use each shot's 2-or-3 estimate from the shooter's feet on a calibrated court; "
+        "shots near the line are flagged for review."
+        if with_points
+        else "Points are not shown: telling 2-pointers from 3-pointers needs a fixed, calibrated camera."
+    )
     return (
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
@@ -169,8 +193,7 @@ def render(game: Game, title: str = "Game report", subtitle: str = "") -> str:
         f"<div class='card scroll'>{_timeline(game, keys)}</div>"
         f"<h3>Shooting by 5-minute stretch</h3><div class='card'>{_windows(game)}</div>"
         f"{_shooters(game)}"
-        "<p class='note'>Points are not shown: telling 2-pointers from 3-pointers needs a fixed, "
-        "calibrated camera. Auto results are estimates until reviewed; accuracy figures come only from "
-        "the KLEIOLY evaluation harness.</p>"
+        f"<p class='note'>{escape(note)} Auto results are estimates until reviewed; accuracy figures "
+        "come only from the KLEIOLY evaluation harness.</p>"
         "</div></main></body></html>"
     )
