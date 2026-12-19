@@ -2,7 +2,10 @@
 name = "kleioly-vision"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["numpy>=2.1", "scipy>=1.14"]
+dependencies = ["numpy>=2.1", "scipy>=1.14", "kleioly-rules"]
+
+[tool.uv.sources]
+kleioly-rules = { workspace = true }
 
 [build-system]
 requires = ["hatchling>=1.25"]

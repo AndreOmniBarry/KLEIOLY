@@ -208,3 +208,17 @@ def test_team_foul_buckets(rid: RuleSetId, period: int, bucket: int) -> None:
 def test_team_fouls_must_include_current_foul() -> None:
     with pytest.raises(ValueError, match="at least 1"):
         penalty_for_common_foul(load(RuleSetId.FIBA), team_fouls_in_window=0)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("key_width_m", 20.0, "key must be narrower"),
+        ("free_throw_line_from_endline_m", 40.0, "free-throw line must lie on the court"),
+    ],
+)
+def test_calibration_landmark_values_checked(field: str, value: float, message: str) -> None:
+    raw = load(RuleSetId.FIBA).model_dump()
+    raw["court"][field]["value"] = value
+    with pytest.raises(ValidationError, match=message):
+        RuleSet.model_validate(raw)

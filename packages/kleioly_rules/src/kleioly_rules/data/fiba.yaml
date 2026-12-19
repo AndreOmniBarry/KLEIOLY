@@ -8,6 +8,8 @@ court:
   basket_center_from_endline_m: {value: 1.575, status: unverified}
   three_point_arc_radius_m: {value: 6.75, status: secondary, source: S2}
   three_point_corner_distance_m: {value: 6.60, status: secondary, source: S2}
+  key_width_m: {value: 4.90, status: unverified}
+  free_throw_line_from_endline_m: {value: 5.80, status: unverified}
 scoring:
   inside_arc_points: {value: 2, status: secondary, source: S1}
   outside_arc_points: {value: 3, status: secondary, source: S1}

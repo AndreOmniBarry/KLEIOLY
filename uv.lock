@@ -453,12 +453,14 @@ name = "kleioly-vision"
 version = "0.1.0"
 source = { editable = "packages/kleioly_vision" }
 dependencies = [
+    { name = "kleioly-rules" },
     { name = "numpy" },
     { name = "scipy" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "kleioly-rules", editable = "packages/kleioly_rules" },
     { name = "numpy", specifier = ">=2.1" },
     { name = "scipy", specifier = ">=1.14" },
 ]

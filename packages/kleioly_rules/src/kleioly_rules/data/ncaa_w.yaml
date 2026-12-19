@@ -8,6 +8,8 @@ court:
   basket_center_from_endline_m: {value: 1.6002, status: unverified}
   three_point_arc_radius_m: {value: 6.75, status: secondary, source: S2}  # FIBA distance from 2021-22
   three_point_corner_distance_m: {value: 6.60, status: unverified}
+  key_width_m: {value: 3.6576, status: unverified}  # 12 ft
+  free_throw_line_from_endline_m: {value: 5.7912, status: unverified}  # 19 ft
 scoring:
   inside_arc_points: {value: 2, status: secondary, source: S3}
   outside_arc_points: {value: 3, status: secondary, source: S3}

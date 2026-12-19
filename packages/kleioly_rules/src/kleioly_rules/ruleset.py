@@ -64,6 +64,10 @@ class Court(_Strict):
     basket_center_from_endline_m: RuleValue[float]
     three_point_arc_radius_m: RuleValue[float]
     three_point_corner_distance_m: RuleValue[float]
+    key_width_m: RuleValue[float]
+    """Width of the restricted area (the 'key' or 'paint'); a court-calibration landmark."""
+    free_throw_line_from_endline_m: RuleValue[float]
+    """Endline (inner edge) to the free-throw line; a court-calibration landmark."""
 
     @model_validator(mode="after")
     def _geometry_consistent(self) -> Court:
@@ -73,6 +77,10 @@ class Court(_Strict):
             raise ValueError("corner distance must be positive and no larger than the arc radius")
         if corner >= self.width_m.value / 2:
             raise ValueError("corner three-point line must lie inside the sidelines")
+        if not 0 < self.key_width_m.value < self.width_m.value:
+            raise ValueError("key must be narrower than the court")
+        if not 0 < self.free_throw_line_from_endline_m.value < self.length_m.value:
+            raise ValueError("free-throw line must lie on the court")
         return self
 
 
