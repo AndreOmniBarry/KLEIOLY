@@ -9,6 +9,7 @@ from kleioly_report.model import (
     UNKNOWN_TEAM,
     Game,
     box,
+    other_counts,
     points_known,
     shooters,
     team_keys,
@@ -152,6 +153,32 @@ def _shooters(game: Game) -> str:
     )
 
 
+def _others(game: Game, keys: list[str]) -> str:
+    if not game.others:
+        return ""
+    body = ""
+    for k in keys:
+        c = other_counts(game, k)
+        if not any(c.values()):
+            continue
+        body += (
+            f"<tr><td>{escape(_team_name(game, k))}</td><td>{c['reb']} ({c['oreb']} off, {c['dreb']} def)</td>"
+            f"<td>{c['ast']}</td><td>{c['stl']}</td><td>{c['tov']}</td></tr>"
+        )
+    pending = sum(not o.reviewed for o in game.others)
+    note = (
+        f"{pending} of {len(game.others)} are automatic estimates not yet checked by a person."
+        if pending
+        else "All checked by a person."
+    )
+    return (
+        "<h3>Rebounds, assists, steals, turnovers</h3><div class='scroll'><table><thead><tr><th>Team</th>"
+        "<th>Rebounds</th><th>Assists</th><th>Steals</th><th>Turnovers</th></tr></thead>"
+        f"<tbody>{body}</tbody></table></div><p class='note'>{escape(note)} They come from who holds "
+        "the ball, frame by frame, and are less reliable than shots.</p>"
+    )
+
+
 def render(game: Game, title: str = "Game report", subtitle: str = "") -> str:
     keys = team_keys(game) or [UNKNOWN_TEAM]
     with_points = points_known(game)
@@ -193,6 +220,7 @@ def render(game: Game, title: str = "Game report", subtitle: str = "") -> str:
         f"<div class='card scroll'>{_timeline(game, keys)}</div>"
         f"<h3>Shooting by 5-minute stretch</h3><div class='card'>{_windows(game)}</div>"
         f"{_shooters(game)}"
+        f"{_others(game, keys)}"
         f"<p class='note'>{escape(note)} Auto results are estimates until reviewed; accuracy figures "
         "come only from the KLEIOLY evaluation harness.</p>"
         "</div></main></body></html>"

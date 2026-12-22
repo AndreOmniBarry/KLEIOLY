@@ -48,10 +48,17 @@ Team split (`kleioly_vision.split_teams`) clusters kit colour from the torso ban
 `colour_only` and `pinnies`. It refuses `shirts_skins`, which needs a garment-presence model and never
 uses skin tone, and `mixed`, which needs play direction. Players it can't place stay unassigned.
 
+Possession (`kleioly_vision.possession`) turns who holds the ball into control spells, ignoring a
+ball that only flies past someone, and derives rebounds (offensive or defensive), assists,
+turnovers and steals as `needs_review` events. The shooter is now the last player in control.
+Turnovers, steals and assists need teams, so `mixed` and `shirts_skins` games get only rebounds.
+The time limits (pass up to 1.5 s, shot within 3 s of the catch, steal within 1 s) are heuristics
+to tune on reviewed games. The review page checks shots only for now.
+
 ## Assumptions and limits
 - Handheld or edited footage cannot be calibrated, so it gets no 2/3-point decision. A fixed camera can be (apps/calibrate-web). The court questions in doc 00 §3 are still open, so the key and free-throw sizes are unverified.
 - Shot position uses the shooter's feet at the last frame they held the ball, not the release frame. Jump shots and hidden feet make it less reliable.
-- No re-identification: track ids restart at camera cuts. No jersey-number reading. No face or skin-tone signal is used.
+- No re-identification: track ids restart at camera cuts, which can fake a pass (flagged `id_switch_risk` on assists). No jersey-number reading. No face or skin-tone signal is used.
 - Pretrained COCO and OWLv2 weights only. Nothing has been fine-tuned yet.
 
 ## First spot check (not an accuracy claim)

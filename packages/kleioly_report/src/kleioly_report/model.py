@@ -36,6 +36,21 @@ class Shot:
     """2 or 3 for a located field goal; None when unknown (and for free throws)."""
 
 
+OtherKind = Literal["rebound", "assist", "turnover", "steal"]
+OTHER_KINDS: tuple[OtherKind, ...] = ("rebound", "assist", "turnover", "steal")
+
+
+@dataclass(frozen=True, slots=True)
+class Other:
+    """A non-shot event from ball control (auto only for now)."""
+
+    t_s: float
+    kind: OtherKind
+    team: str = UNKNOWN_TEAM
+    offensive: bool | None = None
+    reviewed: bool = False
+
+
 @dataclass(frozen=True, slots=True)
 class Game:
     source: Source
@@ -43,6 +58,7 @@ class Game:
     teams: Mapping[str, str]
     """Team key -> display name."""
     certified: bool = False
+    others: tuple[Other, ...] = ()
 
 
 def _kind(event_type: str) -> Kind | None:
@@ -70,11 +86,22 @@ def from_scorer(doc: Mapping[str, Any]) -> Game:
 
 def from_events(doc: Mapping[str, Any]) -> Game:
     start = datetime.fromisoformat(doc["video_start"])
-    shots = []
+    shots, others = [], []
     certified = True
     for e in effective_events(doc.get("events", [])):  # after review, if any
         kind = _kind(e.get("event_type", ""))
         if kind is None:
+            if e.get("event_type") in OTHER_KINDS:
+                ts = datetime.fromisoformat(e["wall_time"]["capture_ts"])
+                others.append(
+                    Other(
+                        t_s=(ts - start).total_seconds(),
+                        kind=e["event_type"],
+                        team=str(e.get("team_side") or UNKNOWN_TEAM),
+                        offensive=(e.get("outcome") or {}).get("offensive"),
+                        reviewed=e.get("status") == "confirmed",
+                    )
+                )
             continue
         certified &= e.get("certification") == "certified"
         outcome = e.get("outcome") or {}
@@ -92,7 +119,13 @@ def from_events(doc: Mapping[str, Any]) -> Game:
         )
     names = (doc.get("review") or {}).get("teams") or {}  # typed on the review page
     teams = {str(k): str(v) for k, v in names.items() if v}
-    return Game("auto", tuple(sorted(shots, key=lambda s: s.t_s)), teams, certified and bool(shots))
+    return Game(
+        "auto",
+        tuple(sorted(shots, key=lambda s: s.t_s)),
+        teams,
+        certified and bool(shots),
+        tuple(sorted(others, key=lambda o: o.t_s)),
+    )
 
 
 def load(doc: Mapping[str, Any]) -> Game:
@@ -126,10 +159,24 @@ def points_known(game: Game) -> bool:
 
 def team_keys(game: Game) -> list[str]:
     keys = list(game.teams)
-    for s in game.shots:
-        if s.team not in keys:
-            keys.append(s.team)
+    for t in [*(s.team for s in game.shots), *(o.team for o in game.others)]:
+        if t not in keys:
+            keys.append(t)
     return keys
+
+
+def other_counts(game: Game, team: str) -> dict[str, int]:
+    """Offensive/defensive/unknown rebounds, assists, steals and turnovers for one team."""
+    mine = [o for o in game.others if o.team == team]
+    reb = [o for o in mine if o.kind == "rebound"]
+    return {
+        "oreb": sum(o.offensive is True for o in reb),
+        "dreb": sum(o.offensive is False for o in reb),
+        "reb": len(reb),
+        "ast": sum(o.kind == "assist" for o in mine),
+        "stl": sum(o.kind == "steal" for o in mine),
+        "tov": sum(o.kind == "turnover" for o in mine),
+    }
 
 
 def windows(game: Game, size_s: float = 300.0) -> list[tuple[float, BoxLine]]:

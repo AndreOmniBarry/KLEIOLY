@@ -10,6 +10,7 @@ from kleioly_report import (
     Shot,
     box,
     load,
+    other_counts,
     points_known,
     render,
     shooters,
@@ -182,3 +183,34 @@ def test_reviewed_events_use_corrections_names_and_labels() -> None:
     assert [(s.made, s.team, s.player) for s in g.shots] == [(True, "B", "12")]
     assert dict(g.teams) == {"A": "White", "B": "Black"}
     assert "Black" in render(g)
+
+
+def test_possession_events_counted_per_team() -> None:
+    doc = _events()
+    evs = doc["events"]
+    assert isinstance(evs, list)
+    ts = START.isoformat()
+
+    def ev(kind: str, team: str, **kw: object) -> dict[str, object]:
+        return {"event_type": kind, "team_side": team, "wall_time": {"capture_ts": ts}, **kw}
+
+    evs += [
+        ev("rebound", "A", outcome={"offensive": True}, status="confirmed"),
+        ev("rebound", "B", outcome={"offensive": False}),
+        ev("rebound", "B"),
+        ev("assist", "A"),
+        ev("steal", "B"),
+        ev("turnover", "A"),
+        ev("turnover", "C", event_id="t9", status="rejected"),
+    ]
+    g = load(doc)
+    assert len(g.others) == 6
+    assert other_counts(g, "A") == {"oreb": 1, "dreb": 0, "reb": 1, "ast": 1, "stl": 0, "tov": 1}
+    assert other_counts(g, "B") == {"oreb": 0, "dreb": 1, "reb": 2, "ast": 0, "stl": 1, "tov": 0}
+    html = render(g)
+    assert "Rebounds, assists, steals, turnovers" in html
+    assert "5 of 6 are automatic estimates" in html
+    assert "Team C" not in html
+    g2 = load({"video_start": ts, "events": [ev("steal", "A", status="confirmed")]})
+    assert "All checked by a person." in render(g2)
+    assert "Rebounds, assists" not in render(load(_events()))

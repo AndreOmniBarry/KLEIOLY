@@ -24,7 +24,18 @@ from scipy.optimize import linear_sum_assignment
 
 from kleioly_rules.ruleset import load as load_rules
 from kleioly_schema import Event
-from kleioly_vision import Calibration, crop_descriptor, locate_shot, split_teams, track_descriptor
+from kleioly_vision import (
+    Calibration,
+    Frame,
+    Player,
+    ShotRef,
+    controls,
+    crop_descriptor,
+    derive,
+    locate_shot,
+    split_teams,
+    track_descriptor,
+)
 
 _ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
 for _name in ("dets", "video", "out_video", "out_events"):
@@ -220,19 +231,32 @@ def rel(i: int) -> tuple[float, float, float] | None:
     return (ball[i, 0] - cx) / w, (ball[i, 1] - rim[i, 1]) / w, w
 
 
-def holder(i: int) -> tuple[int, tuple[float, float]] | None:
-    """Track id whose upper body contains the ball at frame i, and that player's feet."""
-    if np.isnan(ball[i, 0]) or len(tracks[i]) == 0:
-        return None
-    bx, by = ball[i, :2]
-    best, best_d = None, 1e9
-    for (x1, y1, x2, y2), tid in zip(tracks[i].xyxy, tracks[i].tracker_id, strict=True):
-        pad = 0.25 * (x2 - x1)
-        if x1 - pad <= bx <= x2 + pad and y1 - 0.15 * (y2 - y1) <= by <= y1 + 0.6 * (y2 - y1):
-            d = abs(bx - (x1 + x2) / 2)
-            if d < best_d:
-                best, best_d = (int(tid), (float(x1 + x2) / 2, float(y2))), d
-    return best
+# What the possession logic sees per analysed frame (kleioly_vision.possession).
+pframes = [
+    Frame(
+        None if np.isnan(ball[i, 0]) else (float(ball[i, 0]), float(ball[i, 1])),
+        [
+            Player(int(tid), tuple(map(float, box)))  # type: ignore[arg-type]
+            for box, tid in zip(tracks[i].xyxy, tracks[i].tracker_id, strict=True)
+        ],
+    )
+    for i in range(N)
+]
+
+
+# Control spells (teams added after the team split): a ball flying past someone is not control.
+spells0 = controls(pframes, fps, {})
+
+
+def last_control(i: int, within_s: float = 2.5) -> tuple[int, tuple[float, float]] | None:
+    """Who last controlled the ball up to frame i (within within_s), and their feet then."""
+    for c in reversed(spells0):
+        if c.start <= i and c.end >= i - within_s * fps:
+            x1, _, x2, y2 = c.end_box
+            return c.tid, ((x1 + x2) / 2, y2)
+        if c.end < i - within_s * fps:
+            break
+    return None
 
 
 shots: list[Shot] = []
@@ -241,12 +265,10 @@ while i < N:
     r = rel(i)
     if r and r[1] < -0.3 and abs(r[0]) < 2.5:  # ball above the rim, near it horizontally
         s = Shot(start=i)
-        # Shooter: last holder within 2.5 s before the ball went up.
-        for j in range(i, max(0, i - int(2.5 * fps)), -1):
-            h = holder(j)
-            if h is not None:
-                s.shooter, s.foot = h
-                break
+        # Shooter: last player in control within 2.5 s before the ball went up.
+        h = last_control(i)
+        if h is not None:
+            s.shooter, s.foot = h
         if s.shooter is None:
             s.reasons.append("shooter_not_seen")
         # Resolve within 3 s: a make is a downward pass through the rim's horizontal span.
@@ -305,9 +327,44 @@ print(team_note)
 game_id, session_id = uuid.uuid4(), uuid.uuid4()
 t0 = datetime(2026, 12, 14, tzinfo=UTC)  # nominal video start; capture_ts = t0 + video time
 participants: dict[int, uuid.UUID] = {}
-events = []
+events: list[tuple[int, dict]] = []  # (analysed frame, event) to order by time
+shot_ids = [uuid.uuid4() for _ in shots]
+MODEL_VERSIONS = {
+    "detector": "rfdetr-medium-coco",
+    "rim": "owlv2-base-zero-shot",
+    "tracker": "iou-hungarian-0.1",
+    "shot_logic": "image-space-0.1",
+    **({"court": "homography-dlt-0.1"} if CAL else {}),
+}
+
+
+def pid_of(tid: int | None) -> uuid.UUID | None:
+    return participants.setdefault(tid, uuid.uuid4()) if tid is not None else None
+
+
+def common(k: int, k_end: int) -> dict:
+    """Fields every auto event shares; k and k_end are analysed-frame indices."""
+    return {
+        "game_id": str(game_id),
+        "seq": 0,  # set once all events are in time order
+        "game_time": {"period": 1, "clock_ms": 0},
+        "wall_time": {
+            "capture_ts": (t0 + timedelta(seconds=frames[k]["t"])).isoformat(),
+            "session_id": str(session_id),
+            "frame_index": frames[k]["frame"],
+        },
+        "source": "auto",
+        "status": "needs_review",
+        "actor": {"kind": "model", "id": "demo-baseline-0.1"},
+        "rule_set": {"id": RULES.id, "version": RULES.version},
+        "identity_regime": REGIME,
+        "certification": "uncertified",
+        "video_ref": {"segment_seq_range": [frames[k]["frame"], frames[k_end]["frame"]]},
+    }
+
+
 for n, s in enumerate(shots):
-    pid = participants.setdefault(s.shooter, uuid.uuid4()) if s.shooter is not None else None
+    pid = pid_of(s.shooter)
     reasons = ["occluded_release"] if "shooter_not_seen" in s.reasons else []
     outcome: dict[str, object] = {"made": s.made, "tracker_id": s.shooter}
     court_xy, conf = None, {"overall": 0.5}
@@ -325,42 +382,70 @@ for n, s in enumerate(shots):
                 reasons.append("foot_on_line")
     ev = Event.model_validate(
         {
-            "event_id": str(uuid.uuid4()),
-            "game_id": str(game_id),
-            "seq": n,
+            **common(s.start, s.end),
+            "event_id": str(shot_ids[n]),
             "event_type": "shot_attempt",
             "outcome": outcome,
             "court_xy": court_xy,
             "team_side": team_of.get(s.shooter) if s.shooter is not None else None,
             "participant_id": str(pid) if pid else None,
-            "game_time": {"period": 1, "clock_ms": 0},
-            "wall_time": {
-                "capture_ts": (t0 + timedelta(seconds=frames[s.start]["t"])).isoformat(),
-                "session_id": str(session_id),
-                "frame_index": frames[s.start]["frame"],
-            },
             "confidence": conf,
-            "source": "auto",
-            "status": "needs_review",
-            "actor": {"kind": "model", "id": "demo-baseline-0.1"},
-            "model_versions": {
-                "detector": "rfdetr-medium-coco",
-                "rim": "owlv2-base-zero-shot",
-                "tracker": "iou-hungarian-0.1",
-                "shot_logic": "image-space-0.1",
-                **({"court": "homography-dlt-0.1"} if CAL else {}),
-            },
-            "rule_set": {"id": RULES.id, "version": RULES.version},
-            "identity_regime": REGIME,
-            "certification": "uncertified",
-            "video_ref": {"segment_seq_range": [frames[s.start]["frame"], frames[s.end]["frame"]]},
+            "model_versions": MODEL_VERSIONS,
             "review_reasons": [*reasons, "unbound_identity"],
         }
     )
-    events.append(ev.to_json_dict())
+    events.append((s.start, ev.to_json_dict()))
+
+# ---------------- possession: rebounds, assists, turnovers, steals ----------------
+spells = controls(pframes, fps, team_of)
+refs = [
+    ShotRef(str(shot_ids[n]), s.start, s.end, bool(s.made), s.shooter, team_of.get(s.shooter or -1))
+    for n, s in enumerate(shots)
+]
+pevents = derive(spells, refs, fps)
+ROLE = {"rebound": "rebounded_from", "assist": "shooter", "turnover": "stealer"}
+for pe in pevents:
+    outcome = {"tracker_id": pe.tid}
+    if pe.shot_key:
+        outcome["shot_event_id"] = pe.shot_key
+    if pe.kind == "rebound":
+        outcome["offensive"] = pe.offensive
+    other = pid_of(pe.other_tid)
+    related = (
+        [{"participant_id": str(other), "role": ROLE[pe.kind]}] if other and pe.kind in ROLE else []
+    )
+    ev = Event.model_validate(
+        {
+            **common(pe.frame, pe.frame),
+            "event_id": str(uuid.uuid4()),
+            "event_type": pe.kind,
+            "outcome": outcome,
+            "team_side": pe.team,
+            "participant_id": str(pid_of(pe.tid)),
+            "related": related,
+            "confidence": {"overall": 0.4},
+            "model_versions": {**MODEL_VERSIONS, "possession": "control-spells-0.1"},
+            "review_reasons": [*pe.reasons, "unbound_identity"],
+        }
+    )
+    events.append((pe.frame, ev.to_json_dict()))
+events.sort(key=lambda fe: fe[0])
+for n, (_, e) in enumerate(events):
+    e["seq"] = n
+counts = {
+    k: sum(pe.kind == k for pe in pevents) for k in ("rebound", "assist", "turnover", "steal")
+}
+print(
+    f"possession: {len(spells)} control spells, "
+    + ", ".join(f"{v} {k}s" for k, v in counts.items())
+)
 with open(OUT_EVENTS, "w") as _fh:
     json.dump(
-        {"video_start": t0.isoformat(), "shots": [s.__dict__ for s in shots], "events": events},
+        {
+            "video_start": t0.isoformat(),
+            "shots": [s.__dict__ for s in shots],
+            "events": [e for _, e in events],
+        },
         _fh,
         indent=1,
     )
@@ -399,6 +484,15 @@ while True:
                 "" if s.shooter is not None else " (shooter unclear)"
             )
             banner_until = k + int(2 * fps)
+    for pe in pevents:
+        if pe.frame == k:
+            off = (
+                {True: " (OFF)", False: " (DEF)"}.get(pe.offensive, "")
+                if pe.kind == "rebound"
+                else ""
+            )
+            banner = f"{pe.kind.upper()}{off} P{disp(pe.tid)}"
+            banner_until = k + int(1.5 * fps)
     shooting = {
         s.shooter for s in shots if s.shooter is not None and s.start - int(1.2 * fps) <= k <= s.end
     }
@@ -446,7 +540,13 @@ while True:
         2,
     )
     if k <= banner_until:
-        col = (60, 200, 60) if "MADE" in banner else (60, 60, 230)
+        col = (
+            (60, 200, 60)
+            if "MADE" in banner
+            else (60, 60, 230)
+            if "SHOT" in banner
+            else (200, 120, 30)
+        )
         cv2.rectangle(img, (0, 80), (size[0], 140), col, -1)
         cv2.putText(img, banner, (14, 122), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (255, 255, 255), 3)
     vw.write(img)
