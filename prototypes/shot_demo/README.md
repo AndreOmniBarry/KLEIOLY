@@ -36,6 +36,7 @@ pip install torch -r requirements.txt -e ../../packages/kleioly_schema -e ../../
 python detect.py VIDEO dets.json            # resumable; --fps 15 --batch 8
 python analyze.py dets.json VIDEO out.mp4 events.json --regime colour_only --teams "white tops|black tops"
 # fixed camera only: add --calibration court-calibration.json (from apps/calibrate-web)
+# check and fix the shots first: apps/review-web -> events-reviewed.json
 python -m kleioly_report events.json report.html   # also: pip install -e ../../packages/kleioly_report
 ```
 

@@ -22,6 +22,7 @@ from kleioly_schema.event import (
     VideoRef,
     WallTime,
 )
+from kleioly_schema.log import effective_events
 
 __all__ = [
     "SCHEMA_VERSION",
@@ -44,4 +45,5 @@ __all__ = [
     "TeamSide",
     "VideoRef",
     "WallTime",
+    "effective_events",
 ]

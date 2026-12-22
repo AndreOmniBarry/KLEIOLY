@@ -1,7 +1,8 @@
 """Compare auto events from the pipeline with a scorer's log, per event type.
 
 Predictions are KLEIOLY event JSON (``{"video_start": iso, "events": [...]}``, as written by the
-shot demo). Ground truth is a scorer log from the scorer page (``format: kleioly-scorer-log/1``).
+shot demo). Ground truth is a scorer log from the scorer page (``format: kleioly-scorer-log/1``) or
+events reviewed on the review page (same event JSON; rejected and superseded events are dropped).
 Both are put on one timeline: seconds since the video started. The scorer's sync tap marks the
 video start; ``offset_s`` corrects a known lag between them.
 
@@ -22,6 +23,7 @@ from typing import Any
 from kleioly_eval.intervals import Interval, wilson_interval
 from kleioly_eval.matching import EvalEvent, match_events
 from kleioly_eval.metrics import EventTypeReport, evaluate
+from kleioly_schema.log import effective_events
 
 SCORER_FORMAT = "kleioly-scorer-log/1"
 
@@ -38,18 +40,29 @@ def load_predictions(doc: Mapping[str, Any], game_id: str) -> list[EvalEvent]:
     except (KeyError, TypeError, ValueError) as exc:
         raise InputError("predictions need 'video_start' (ISO time) and 'events'") from exc
     out = []
-    for ev in raw:
+    for ev in effective_events(raw):
         ts = datetime.fromisoformat(ev["wall_time"]["capture_ts"])
         outcome = ev.get("outcome") or {}
+        team, label = ev.get("team_side"), outcome.get("shooter_label")
         out.append(
             EvalEvent(
                 game_id=game_id,
                 event_type=ev["event_type"],
                 t_s=(ts - start).total_seconds(),
+                actor=f"{team}:{label}" if team and label else None,
                 outcome=outcome.get("made"),
             )
         )
     return out
+
+
+def load_truth(doc: Mapping[str, Any], game_id: str, offset_s: float = 0.0) -> list[EvalEvent]:
+    """Ground truth: a scorer log, or reviewed event JSON (whose clock is the video's already)."""
+    if doc.get("format") == SCORER_FORMAT:
+        return load_scorer_log(doc, game_id, offset_s)
+    if "video_start" in doc and "events" in doc:
+        return load_predictions(doc, game_id)
+    raise InputError(f"truth must be a scorer log ({SCORER_FORMAT!r}) or reviewed event JSON")
 
 
 def load_scorer_log(doc: Mapping[str, Any], game_id: str, offset_s: float = 0.0) -> list[EvalEvent]:
@@ -136,7 +149,7 @@ def compare(
     n_boot: int = 10_000,
 ) -> str:
     pred = load_predictions(pred_doc, game_id)
-    truth = load_scorer_log(truth_doc, game_id, offset_s)
+    truth = load_truth(truth_doc, game_id, offset_s)
     reports = evaluate(pred, truth, n_boot=n_boot)
     return render(reports, _outcome_counts(pred, truth))
 
@@ -144,7 +157,7 @@ def compare(
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--pred", required=True, help="events.json from the pipeline")
-    ap.add_argument("--truth", required=True, help="scorer log JSON from the scorer page")
+    ap.add_argument("--truth", required=True, help="scorer log, or events saved by the review page")
     ap.add_argument("--offset", type=float, default=0.0, help="seconds added to scorer times")
     ap.add_argument("--game-id", default="game")
     ap.add_argument("--n-boot", type=int, default=10_000)

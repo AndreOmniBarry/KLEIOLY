@@ -159,3 +159,26 @@ def test_points_only_when_every_field_goal_is_located() -> None:
     assert "4 points" in html
     assert "3-pointers" in html
     assert not points_known(Game("auto", (), {}))
+
+
+def test_reviewed_events_use_corrections_names_and_labels() -> None:
+    doc = _events()
+    evs = doc["events"]
+    assert isinstance(evs, list)
+    evs[0] |= {"event_id": "x1", "status": "rejected"}
+    evs[1] |= {"event_id": "x2"}
+    evs.append(
+        {
+            "event_id": "x3",
+            "supersedes": "x2",
+            "event_type": "shot_attempt",
+            "team_side": "B",
+            "wall_time": {"capture_ts": START.isoformat()},
+            "outcome": {"made": True, "shooter_label": "12"},
+        }
+    )
+    doc["review"] = {"teams": {"A": "White", "B": "Black", "C": ""}}
+    g = load(doc)
+    assert [(s.made, s.team, s.player) for s in g.shots] == [(True, "B", "12")]
+    assert dict(g.teams) == {"A": "White", "B": "Black"}
+    assert "Black" in render(g)

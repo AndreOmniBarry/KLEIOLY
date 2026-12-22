@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 from kleioly_analytics.box import BoxLine
+from kleioly_schema.log import effective_events
 
 SCORER_FORMAT = "kleioly-scorer-log/1"
 UNKNOWN_TEAM = "?"
@@ -71,7 +72,7 @@ def from_events(doc: Mapping[str, Any]) -> Game:
     start = datetime.fromisoformat(doc["video_start"])
     shots = []
     certified = True
-    for e in doc.get("events", []):
+    for e in effective_events(doc.get("events", [])):  # after review, if any
         kind = _kind(e.get("event_type", ""))
         if kind is None:
             continue
@@ -85,10 +86,13 @@ def from_events(doc: Mapping[str, Any]) -> Game:
                 made=bool(outcome.get("made")),
                 kind=kind,
                 team=str(e.get("team_side") or UNKNOWN_TEAM),
+                player=outcome.get("shooter_label") or None,
                 value=int(value) if value in (2, 3) else None,
             )
         )
-    return Game("auto", tuple(sorted(shots, key=lambda s: s.t_s)), {}, certified and bool(shots))
+    names = (doc.get("review") or {}).get("teams") or {}  # typed on the review page
+    teams = {str(k): str(v) for k, v in names.items() if v}
+    return Game("auto", tuple(sorted(shots, key=lambda s: s.t_s)), teams, certified and bool(shots))
 
 
 def load(doc: Mapping[str, Any]) -> Game:

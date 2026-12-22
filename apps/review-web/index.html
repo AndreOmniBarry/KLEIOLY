@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KLEIOLY shot review</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0f14;--panel:#151b23;--line:#2a3340;--ink:#eef2f6;--dim:#9aa6b2;--hot:#ffd23f;--ok:#2fbf71;--bad:#ff5a4f;--blue:#2d6cdf}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{font-size:24px;margin:6px 0}
+p{color:var(--dim);margin:0 0 8px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}
+label{font-size:13px;color:var(--dim);display:block;margin-bottom:4px}
+input{font:16px system-ui;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:#0e131a;color:var(--ink);max-width:100%}
+input[type=text]{width:100%}
+button{font:600 16px system-ui;min-height:44px;padding:0 14px;border-radius:10px;border:0;background:#2a3340;color:var(--ink);cursor:pointer}
+button.go{background:var(--blue)}
+button.on{background:var(--blue);color:#fff}
+button.made.on{background:var(--ok);color:#06140c}
+button.miss.on{background:var(--bad);color:#1a0503}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #7cc4ff;outline-offset:2px}
+kbd{font:12px ui-monospace,monospace;color:var(--dim);margin-left:6px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+video{display:block;width:100%;background:#000;border-radius:12px;max-height:62vh}
+.vbar{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.vbar button{min-height:40px;font-size:15px}
+#time{font:600 15px ui-monospace,monospace;color:var(--dim);align-self:center;margin-left:auto}
+.card{background:var(--panel);border-radius:12px;padding:14px;margin-top:10px}
+.card h2{font-size:18px;margin:0 0 4px}
+.why{font-size:14px;color:var(--hot);min-height:20px;margin-bottom:8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.row > span{font-size:13px;color:var(--dim);width:100%}
+.act{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+ol{list-style:none;margin:0;padding:0;background:var(--panel);border-radius:12px;max-height:75vh;overflow:auto}
+li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:9px 10px;border-bottom:1px solid var(--line);cursor:pointer;font-size:14px}
+li.cur{background:#22324a;outline:2px solid var(--blue);outline-offset:-2px}
+li .t{font:600 13px ui-monospace,monospace;color:var(--dim)}
+li .s{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#2a3340;color:var(--dim)}
+li .s.confirmed{background:#123d27;color:var(--ok)}
+li .s.rejected{background:#3d1512;color:var(--bad)}
+li .s.added{background:#1f2f52;color:#9cc0ff}
+li.rej .d{text-decoration:line-through;color:var(--dim)}
+#progress{font-size:14px;color:var(--dim);margin:0 0 8px}
+#status{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--panel);font-size:15px}
+.keys{font-size:13px;color:var(--dim);margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Shot review</h1>
+  <p>Check every shot the system found against the video, fix what is wrong, and add shots it missed. The saved file feeds the game report, and is the ground truth for measuring accuracy.</p>
+  <div class="bar">
+    <div><label for="vid">Game video</label><input id="vid" type="file" accept="video/*"></div>
+    <div><label for="evf">events.json from the pipeline</label><input id="evf" type="file" accept=".json,application/json"></div>
+    <div><label for="nameA">Team A</label><input id="nameA" type="text" value="Team A" style="width:9em"></div>
+    <div><label for="nameB">Team B</label><input id="nameB" type="text" value="Team B" style="width:9em"></div>
+    <button id="save" class="go" disabled>Save reviewed events</button>
+  </div>
+  <div class="main">
+    <div>
+      <video id="video" playsinline controls></video>
+      <div class="vbar">
+        <button id="replay">Replay shot</button>
+        <button id="back">−2 s</button>
+        <button id="fwd">+2 s</button>
+        <button id="slow">Slow 0.5×</button>
+        <button id="add">Add missed shot here</button>
+        <span id="time">0:00.0</span>
+      </div>
+      <div class="card" id="editor" hidden>
+        <h2 id="title">Shot</h2>
+        <div class="why" id="why"></div>
+        <div class="row"><span>Result</span>
+          <button class="made" id="bMade">Made<kbd>M</kbd></button>
+          <button class="miss" id="bMiss">Missed<kbd>X</kbd></button>
+        </div>
+        <div class="row"><span>Team</span>
+          <button id="bA">Team A<kbd>A</kbd></button>
+          <button id="bB">Team B<kbd>B</kbd></button>
+          <button id="bQ">Not sure<kbd>U</kbd></button>
+        </div>
+        <div class="row"><span>Type</span>
+          <button id="b2">2 points<kbd>2</kbd></button>
+          <button id="b3">3 points<kbd>3</kbd></button>
+          <button id="bFT">Free throw<kbd>F</kbd></button>
+        </div>
+        <div class="row"><span><label for="who" style="margin:0">Shooter (number or description, optional)</label></span>
+          <input id="who" type="text" placeholder="e.g. 12, or tall in white headband">
+        </div>
+        <div class="act">
+          <button class="go" id="ok">Confirm and next<kbd>Enter</kbd></button>
+          <button id="rej">Not a shot<kbd>Del</kbd></button>
+          <button id="reset">Undo my changes</button>
+        </div>
+      </div>
+      <div id="status">Choose the game video and its events.json to start. Nothing leaves this device.</div>
+      <div class="keys">Keys: Space play or pause · ← → 1 s · J K previous or next shot · R replay · S add shot here</div>
+    </div>
+    <div>
+      <div id="progress"></div>
+      <ol id="list"></ol>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const video = $("video");
+const PRE = 3, POST = 3.5; // seconds shown around each shot's start
+let doc = null, start = 0, items = [], cur = -1, stopAt = null, key = "";
+// items: {id, orig|null, t, auto:{...}, edit:{made,team,value,ft,label}, state: undefined|'confirmed'|'rejected'}
+
+const fmt = t => { const m = Math.floor(t / 60), s = t - 60 * m; return `${m}:${s.toFixed(1).padStart(4, "0")}`; };
+const status = msg => { $("status").textContent = msg; };
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)));
+
+function autoOf(e) {
+  const o = e.outcome || {};
+  return { made: !!o.made, team: e.team_side || null, value: o.points_value === 2 || o.points_value === 3 ? o.points_value : null,
+    ft: e.event_type === "free_throw", label: o.shooter_label || "" };
+}
+
+function load(d) {
+  if (!d || !d.video_start || !Array.isArray(d.events)) throw new Error("not an events.json with video_start and events");
+  doc = d; start = Date.parse(d.video_start);
+  const shots = d.events.filter(e => e.event_type === "shot_attempt" || e.event_type === "free_throw");
+  if (!shots.length) throw new Error("no shots in this file");
+  items = shots.map(e => ({ id: e.event_id, orig: e, t: (Date.parse(e.wall_time.capture_ts) - start) / 1000, auto: autoOf(e), edit: autoOf(e), state: undefined }));
+  key = "kleioly.review.v1." + (shots[0].game_id || "game");
+  try {
+    const s = JSON.parse(localStorage.getItem(key) || "null");
+    if (s) {
+      for (const it of items) if (s.items[it.id]) Object.assign(it, { edit: s.items[it.id].edit, state: s.items[it.id].state });
+      for (const a of s.added || []) items.push({ id: a.id, orig: null, t: a.t, auto: null, edit: a.edit, state: a.state });
+      if (s.names) { $("nameA").value = s.names.A; $("nameB").value = s.names.B; }
+    }
+  } catch {}
+  sortItems(); select(items.findIndex(it => !it.state)); render();
+  $("save").disabled = false;
+}
+
+function persist() {
+  if (!key) return;
+  const s = { items: {}, added: [], names: { A: $("nameA").value, B: $("nameB").value } };
+  for (const it of items) {
+    if (it.orig) s.items[it.id] = { edit: it.edit, state: it.state };
+    else s.added.push({ id: it.id, t: it.t, edit: it.edit, state: it.state });
+  }
+  try { localStorage.setItem(key, JSON.stringify(s)); } catch {}
+}
+
+const sortItems = () => { const id = items[cur]?.id; items.sort((a, b) => a.t - b.t); cur = items.findIndex(it => it.id === id); };
+const changed = it => !it.orig || ["made", "team", "value", "ft", "label"].some(k => it.edit[k] !== it.auto[k]);
+
+function render() {
+  const n = items.length, done = items.filter(it => it.state).length;
+  $("progress").textContent = n ? `${done} of ${n} reviewed · ${items.filter(it => it.state === "rejected").length} not shots · ${items.filter(it => !it.orig).length} added` : "";
+  const name = s => s === "A" ? $("nameA").value : s === "B" ? $("nameB").value : "team ?";
+  $("list").innerHTML = items.map((it, i) => {
+    const e = it.edit, tag = it.state === "rejected" ? "not a shot" : !it.orig ? "added" : it.state ? (changed(it) ? "fixed" : "ok") : "to check";
+    const cls = it.state === "rejected" ? "rejected" : !it.orig ? "added" : it.state ? "confirmed" : "";
+    const what = `${e.ft ? "FT" : e.value ? e.value + "pt" : "shot"} ${e.made ? "made" : "missed"} · ${name(e.team)}`;
+    return `<li data-i="${i}" class="${i === cur ? "cur" : ""} ${it.state === "rejected" ? "rej" : ""}"><span class="t">${fmt(Math.max(0, it.t))}</span><span class="d"></span><span class="s ${cls}">${tag}</span></li>`
+      .replace('<span class="d"></span>', `<span class="d">${esc(what)}</span>`);
+  }).join("");
+  const it = items[cur];
+  $("editor").hidden = !it;
+  if (!it) return;
+  const e = it.edit;
+  $("title").textContent = `${it.orig ? "Shot" : "Added shot"} at ${fmt(Math.max(0, it.t))} (${cur + 1} of ${items.length})`;
+  const reasons = it.orig ? (it.orig.review_reasons || []).filter(r => r !== "unbound_identity") : [];
+  const p3 = it.orig?.outcome?.p_three;
+  $("why").textContent = [reasons.length ? "Flagged: " + reasons.join(", ").replaceAll("_", " ") : "",
+    typeof p3 === "number" ? `system's chance it was a 3: ${Math.round(p3 * 100)}%` : ""].filter(Boolean).join(" · ");
+  $("bMade").classList.toggle("on", e.made); $("bMiss").classList.toggle("on", !e.made);
+  $("bA").classList.toggle("on", e.team === "A"); $("bB").classList.toggle("on", e.team === "B"); $("bQ").classList.toggle("on", !e.team);
+  $("bA").firstChild.textContent = $("nameA").value || "Team A"; $("bB").firstChild.textContent = $("nameB").value || "Team B";
+  $("b2").classList.toggle("on", !e.ft && e.value === 2); $("b3").classList.toggle("on", !e.ft && e.value === 3); $("bFT").classList.toggle("on", e.ft);
+  if (document.activeElement !== $("who")) $("who").value = e.label;
+  $("reset").disabled = !it.orig;
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function select(i, play = true) {
+  if (i < 0 || i >= items.length) { cur = Math.min(Math.max(i, -1), items.length - 1); render(); return; }
+  cur = i; render();
+  document.querySelector("#list li.cur")?.scrollIntoView({ block: "nearest" });
+  if (play) replay();
+}
+function replay() {
+  const it = items[cur]; if (!it || !video.src) return;
+  video.currentTime = Math.max(0, it.t - PRE); stopAt = it.t + POST;
+  video.play().catch(() => {});
+}
+video.addEventListener("timeupdate", () => {
+  $("time").textContent = fmt(video.currentTime);
+  if (stopAt !== null && video.currentTime >= stopAt) { video.pause(); stopAt = null; }
+});
+
+function setEdit(patch) {
+  const it = items[cur]; if (!it) return;
+  Object.assign(it.edit, patch);
+  if (it.state === "rejected") it.state = undefined;
+  persist(); render();
+}
+function confirmNext() {
+  const it = items[cur]; if (!it) return;
+  it.edit.label = $("who").value.trim(); it.state = "confirmed"; persist();
+  const nxt = items.findIndex((x, i) => i > cur && !x.state);
+  select(nxt >= 0 ? nxt : items.findIndex(x => !x.state));
+  if (items.every(x => x.state)) status("Every shot is reviewed. Save reviewed events when ready.");
+}
+function reject() {
+  const it = items[cur]; if (!it) return;
+  if (!it.orig) { items.splice(cur, 1); persist(); select(Math.min(cur, items.length - 1), false); return; }
+  it.state = "rejected"; persist();
+  const nxt = items.findIndex((x, i) => i > cur && !x.state);
+  select(nxt >= 0 ? nxt : cur, nxt >= 0);
+}
+function addHere() {
+  if (!doc) return;
+  const t = video.currentTime, prev = items[cur]?.edit;
+  const it = { id: uuid(), orig: null, t, auto: null, edit: { made: true, team: prev?.team ?? null, value: null, ft: false, label: "" }, state: undefined };
+  items.push(it); sortItems(); persist();
+  select(items.indexOf(it), false);
+  status(`Added a shot at ${fmt(t)}. Set its result and team, then confirm.`);
+}
+
+// ---- export: append-only log (doc: kleioly_schema.effective_events) ----
+function exportDoc() {
+  const now = new Date().toISOString(), user = { kind: "user", id: "reviewer" };
+  const base = items.find(it => it.orig)?.orig;
+  let seq = Math.max(...doc.events.map(e => e.seq || 0)) + 1;
+  const out = doc.events.map(e => JSON.parse(JSON.stringify(e)));
+  const byId = new Map(out.map(e => [e.event_id, e]));
+  const outcomeOf = (e, o = {}) => {
+    const r = { ...o, made: e.made };
+    delete r.p_three; delete r.points_value; delete r.shooter_label;
+    if (!e.ft && e.value) r.points_value = e.value;
+    if (e.label) r.shooter_label = e.label;
+    return r;
+  };
+  let confirmed = 0, fixed = 0, rejected = 0, added = 0, open = 0;
+  for (const it of items) {
+    if (!it.state) { open++; continue; }
+    if (it.orig) {
+      const e = byId.get(it.id);
+      if (it.state === "rejected") { e.status = "rejected"; rejected++; continue; }
+      if (!changed(it)) { e.status = "confirmed"; confirmed++; continue; }
+      const c = JSON.parse(JSON.stringify(e));
+      Object.assign(c, { event_id: uuid(), seq: seq++, supersedes: e.event_id, source: "corrected", status: "confirmed", actor: user,
+        event_type: it.edit.ft ? "free_throw" : "shot_attempt", outcome: outcomeOf(it.edit, e.outcome), confidence: { overall: 1 }, review_reasons: [] });
+      if (it.edit.team) c.team_side = it.edit.team; else delete c.team_side;
+      out.push(c); fixed++;
+    } else {
+      const c = { event_id: it.id, game_id: base.game_id, seq: seq++, event_type: it.edit.ft ? "free_throw" : "shot_attempt",
+        game_time: { period: 1, clock_ms: 0 },
+        wall_time: { capture_ts: new Date(start + it.t * 1000).toISOString(), session_id: base.wall_time.session_id },
+        confidence: { overall: 1 }, source: "human", status: "confirmed", actor: user,
+        rule_set: base.rule_set, identity_regime: base.identity_regime, certification: "uncertified", outcome: outcomeOf(it.edit) };
+      if (it.edit.team) c.team_side = it.edit.team;
+      out.push(c); added++;
+    }
+  }
+  for (const e of out) if (Array.isArray(e.review_reasons) && !e.review_reasons.length) delete e.review_reasons;
+  return { doc: { ...doc, events: out, review: { format: "kleioly-review/1", reviewed_at: now, teams: { A: $("nameA").value, B: $("nameB").value },
+    counts: { confirmed, fixed, rejected, added, not_reviewed: open } } }, open };
+}
+$("save").onclick = () => {
+  const { doc: d, open } = exportDoc();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 1)], { type: "application/json" }));
+  a.download = "events-reviewed.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  status(open ? `Saved. ${open} shot(s) are still unchecked and stay as the system had them.` : "Saved events-reviewed.json.");
+};
+
+// ---- inputs ----
+$("vid").onchange = e => { const f = e.target.files[0]; if (!f) return; video.src = URL.createObjectURL(f); status(doc ? "Video loaded." : "Video loaded. Now choose events.json."); };
+$("evf").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { load(JSON.parse(await f.text())); status(`${items.length} shots to check.` + (video.src ? "" : " Now choose the game video.")); }
+  catch (err) { status("Could not read that file: " + err.message); }
+};
+for (const id of ["nameA", "nameB"]) $(id).oninput = () => { persist(); render(); };
+$("list").onclick = e => { const li = e.target.closest("li"); if (li) select(+li.dataset.i); };
+$("bMade").onclick = () => setEdit({ made: true }); $("bMiss").onclick = () => setEdit({ made: false });
+$("bA").onclick = () => setEdit({ team: "A" }); $("bB").onclick = () => setEdit({ team: "B" }); $("bQ").onclick = () => setEdit({ team: null });
+$("b2").onclick = () => setEdit({ value: 2, ft: false }); $("b3").onclick = () => setEdit({ value: 3, ft: false }); $("bFT").onclick = () => setEdit({ ft: true });
+$("who").oninput = () => { const it = items[cur]; if (it) { it.edit.label = $("who").value.trim(); persist(); } };
+$("who").onchange = () => render();
+$("ok").onclick = confirmNext; $("rej").onclick = reject; $("add").onclick = addHere; $("replay").onclick = replay;
+$("reset").onclick = () => { const it = items[cur]; if (it?.orig) { it.edit = { ...it.auto }; it.state = undefined; persist(); render(); } };
+$("back").onclick = () => { video.currentTime = Math.max(0, video.currentTime - 2); };
+$("fwd").onclick = () => { video.currentTime += 2; };
+$("slow").onclick = () => { video.playbackRate = video.playbackRate === 1 ? 0.5 : 1; $("slow").classList.toggle("on", video.playbackRate !== 1); };
+
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" && e.key !== "Enter") return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase(), map = {
+    m: () => setEdit({ made: true }), x: () => setEdit({ made: false }), a: () => setEdit({ team: "A" }), b: () => setEdit({ team: "B" }),
+    u: () => setEdit({ team: null }), 2: () => setEdit({ value: 2, ft: false }), 3: () => setEdit({ value: 3, ft: false }), f: () => setEdit({ ft: true }),
+    enter: confirmNext, delete: reject, backspace: reject, r: replay, s: addHere, j: () => select(cur - 1), k: () => select(cur + 1),
+    " ": () => (video.paused ? video.play().catch(() => {}) : video.pause()),
+    arrowleft: () => { video.currentTime = Math.max(0, video.currentTime - 1); }, arrowright: () => { video.currentTime += 1; } };
+  if (map[k] && (doc || k === " ")) { e.preventDefault(); if (e.target.tagName === "INPUT") e.target.blur(); map[k](); }
+});
+}
+</script>
+</body>
+</html>

@@ -393,6 +393,7 @@ name = "kleioly-eval"
 version = "0.1.0"
 source = { editable = "eval/harness" }
 dependencies = [
+    { name = "kleioly-schema" },
     { name = "numpy" },
     { name = "pydantic" },
     { name = "pyyaml" },
@@ -401,6 +402,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "kleioly-schema", editable = "packages/kleioly_schema" },
     { name = "numpy", specifier = ">=2.1" },
     { name = "pydantic", specifier = ">=2.9" },
     { name = "pyyaml", specifier = ">=6.0" },
@@ -413,10 +415,14 @@ version = "0.1.0"
 source = { editable = "packages/kleioly_report" }
 dependencies = [
     { name = "kleioly-analytics" },
+    { name = "kleioly-schema" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "kleioly-analytics", editable = "packages/kleioly_analytics" }]
+requires-dist = [
+    { name = "kleioly-analytics", editable = "packages/kleioly_analytics" },
+    { name = "kleioly-schema", editable = "packages/kleioly_schema" },
+]
 
 [[package]]
 name = "kleioly-rules"

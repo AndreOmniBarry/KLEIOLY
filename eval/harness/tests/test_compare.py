@@ -10,6 +10,7 @@ from kleioly_eval.compare import (
     compare,
     load_predictions,
     load_scorer_log,
+    load_truth,
     main,
     render,
 )
@@ -108,3 +109,19 @@ def test_main_ok_and_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     assert main(["--pred", str(p), "--truth", str(t)]) == 2
     assert "error:" in capsys.readouterr().err
     assert main(["--pred", str(tmp_path / "missing.json"), "--truth", str(t)]) == 2
+
+
+def test_reviewed_events_as_truth() -> None:
+    reviewed = _pred([(1.0, True), (5.0, False), (9.0, True)])
+    evs = reviewed["events"]
+    assert isinstance(evs, list)
+    evs[0] |= {"event_id": "r0", "status": "rejected"}
+    evs[1] |= {"event_id": "r1"}
+    evs[2] |= {"team_side": "A", "outcome": {"made": True, "shooter_label": "12"}}
+    evs.append(evs[1] | {"event_id": "r2", "supersedes": "r1", "outcome": {"made": True}})
+    truth = load_truth(reviewed, "g")
+    assert [(e.t_s, e.outcome, e.actor) for e in truth] == [(9.0, True, "A:12"), (5.0, True, None)]
+    out = compare(_pred([(1.0, True), (5.0, True), (9.0, True)]), reviewed)
+    assert "found 2 of 2 real events; 1 false alarms" in out
+    with pytest.raises(InputError, match="reviewed event JSON"):
+        load_truth({"events": []}, "g")

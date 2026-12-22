@@ -2,10 +2,11 @@
 name = "kleioly-report"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["kleioly-analytics"]
+dependencies = ["kleioly-analytics", "kleioly-schema"]
 
 [tool.uv.sources]
 kleioly-analytics = { workspace = true }
+kleioly-schema = { workspace = true }
 
 [build-system]
 requires = ["hatchling>=1.25"]
