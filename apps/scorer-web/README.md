@@ -3,7 +3,8 @@
 During a filmed game, a helper on a phone:
 1. taps **"video starts recording"** at the moment recording starts (this is the sync point);
 2. taps a team's **MADE** or **MISSED** the moment each shot result happens, optionally typing the shooter's number or description first. A **Free throw** toggle applies to the next tap;
-3. taps **Save log** at the end, which gives a `kleioly-scorer-log/1` JSON file.
+3. taps the **FOUL** button of the team that fouled when the whistle goes, with the player's number or description first if known. The free-throw toggle stays set, ready for the shots that follow;
+4. taps **Save log** at the end, which gives a `kleioly-scorer-log/1` JSON file.
 
 The log autosaves on the phone. **Undo** marks an entry deleted, and it can be restored.
 

@@ -204,13 +204,36 @@ def test_possession_events_counted_per_team() -> None:
         ev("turnover", "C", event_id="t9", status="rejected"),
     ]
     g = load(doc)
-    assert len(g.others) == 6
-    assert other_counts(g, "A") == {"oreb": 1, "dreb": 0, "reb": 1, "ast": 1, "stl": 0, "tov": 1}
-    assert other_counts(g, "B") == {"oreb": 0, "dreb": 1, "reb": 2, "ast": 0, "stl": 1, "tov": 0}
+    assert len(g.others) == 7  # the fixture already has a foul with no team
+    a = {"oreb": 1, "dreb": 0, "reb": 1, "ast": 1, "stl": 0, "tov": 1, "pf": 0}
+    assert other_counts(g, "A") == a
+    b = {"oreb": 0, "dreb": 1, "reb": 2, "ast": 0, "stl": 1, "tov": 0, "pf": 0}
+    assert other_counts(g, "B") == b
     html = render(g)
-    assert "Rebounds, assists, steals, turnovers" in html
-    assert "5 of 6 are automatic estimates" in html
+    assert "Rebounds, assists, steals, turnovers, fouls" in html
+    assert "6 of 7 are automatic estimates" in html
     assert "Team C" not in html
     g2 = load({"video_start": ts, "events": [ev("steal", "A", status="confirmed")]})
-    assert "All checked by a person." in render(g2)
-    assert "Rebounds, assists" not in render(load(_events()))
+    assert "All logged or checked by a person." in render(g2)
+    no_others = _events()
+    assert isinstance(no_others["events"], list)
+    no_others["events"] = no_others["events"][:2]  # shots only
+    assert "Rebounds, assists" not in render(load(no_others))
+
+
+def test_scorer_fouls_in_report() -> None:
+    doc = _scorer()
+    evs = doc["events"]
+    assert isinstance(evs, list)
+    evs += [
+        {"event_type": "foul", "t_s": 60.0, "team": "A", "player": "12"},
+        {"event_type": "foul", "t_s": 61.0, "team": "A"},
+        {"event_type": "foul", "t_s": 62.0, "team": "B", "deleted": True},
+    ]
+    g = load(doc)
+    assert [o.kind for o in g.others] == ["rebound", "foul", "foul"]  # fixture has a rebound
+    assert other_counts(g, "A")["pf"] == 2
+    assert other_counts(g, "B")["pf"] == 0
+    html = render(g)
+    assert "<th>Fouls</th>" in html
+    assert "All logged or checked by a person." in html

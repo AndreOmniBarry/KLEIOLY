@@ -23,6 +23,8 @@ button:focus-visible,input:focus-visible{outline:3px solid #7cc4ff;outline-offse
 .pad{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
 .pad button{min-height:88px;font-size:19px;line-height:1.2}
 .pad .made{background:var(--made)}.pad .miss{background:var(--miss)}
+.fouls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+.fouls button{min-height:56px;background:#7a5a12;font-size:17px}
 .pad small{display:block;font-weight:500;font-size:14px;opacity:.85}
 .opts{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:12px}
 .tog{display:flex;align-items:center;gap:8px;min-height:48px;color:var(--ink)}
@@ -41,7 +43,7 @@ li button{min-height:40px;font-size:14px;font-weight:600}
 <body>
 <div class="wrap">
   <h1>KLEIOLY scorer</h1>
-  <p>Tap each shot the moment the ball goes in or misses. This list is the "truth" we measure the system against.</p>
+  <p>Tap each shot the moment the ball goes in or misses, and each foul when the whistle goes (on the team that fouled). This list is the "truth" we measure the system against.</p>
   <div class="row">
     <div><label for="nameA">Team A</label><input id="nameA" value="White"></div>
     <div><label for="nameB">Team B</label><input id="nameB" value="Black"></div>
@@ -55,14 +57,18 @@ li button{min-height:40px;font-size:14px;font-weight:600}
     <button class="miss" data-team="A" data-made="0" disabled><span class="tA">White</span><small>MISSED</small></button>
     <button class="miss" data-team="B" data-made="0" disabled><span class="tB">Black</span><small>MISSED</small></button>
   </div>
+  <div class="fouls">
+    <button class="foul" data-team="A" disabled><span class="tA">White</span> FOUL</button>
+    <button class="foul" data-team="B" disabled><span class="tB">Black</span> FOUL</button>
+  </div>
   <div class="opts">
-    <div><label for="player">Shooter number or description (optional, next tap only)</label><input id="player" autocomplete="off" placeholder="e.g. 12 or tall guy"></div>
+    <div><label for="player">Player number or description (optional, next tap only)</label><input id="player" autocomplete="off" placeholder="e.g. 12 or tall guy"></div>
     <label class="tog"><input type="checkbox" id="ft">Free throw</label>
   </div>
 
   <div class="tally">
-    <div><span class="tA">White</span><br><strong id="tallyA">0/0</strong></div>
-    <div><span class="tB">Black</span><br><strong id="tallyB">0/0</strong></div>
+    <div><span class="tA">White</span><br><strong id="tallyA">0/0</strong> <span id="foulsA"></span></div>
+    <div><span class="tB">Black</span><br><strong id="tallyB">0/0</strong> <span id="foulsB"></span></div>
   </div>
 
   <div class="btns">
@@ -97,11 +103,13 @@ function render() {
   $("nameB").value = st.teams.B;
   for (const e of document.querySelectorAll(".tA")) e.textContent = st.teams.A || "Team A";
   for (const e of document.querySelectorAll(".tB")) e.textContent = st.teams.B || "Team B";
-  for (const b of document.querySelectorAll(".pad button")) b.disabled = !st.sync_wall;
+  for (const b of document.querySelectorAll(".pad button, .fouls button")) b.disabled = !st.sync_wall;
   $("sync").textContent = st.sync_wall ? "Synced to video (tap again to re-sync)" : "Tap when the video starts recording";
   for (const team of ["A", "B"]) {
     const ev = st.events.filter(e => !e.deleted && e.team === team && e.event_type === "shot_attempt");
     $("tally" + team).textContent = `${ev.filter(e => e.made).length}/${ev.length}`;
+    const pf = st.events.filter(e => !e.deleted && e.team === team && e.event_type === "foul").length;
+    $("fouls" + team).textContent = `· ${pf} foul${pf === 1 ? "" : "s"}`;
   }
   const log = $("log");
   log.replaceChildren();
@@ -110,7 +118,8 @@ function render() {
     if (e.deleted) li.className = "del";
     const txt = document.createElement("span");
     const kind = e.event_type === "free_throw" ? "FT" : "shot";
-    txt.textContent = `${fmt(e.t_s)} · ${st.teams[e.team] || e.team} ${kind} ${e.made ? "made" : "missed"}${e.player ? " · " + e.player : ""}`;
+    const what = e.event_type === "foul" ? "foul" : `${kind} ${e.made ? "made" : "missed"}`;
+    txt.textContent = `${fmt(e.t_s)} · ${st.teams[e.team] || e.team} ${what}${e.player ? " · " + e.player : ""}`;
     const b = document.createElement("button");
     b.textContent = e.deleted ? "Restore" : "Undo";
     b.onclick = () => { st.events[i].deleted = !st.events[i].deleted; save(); render(); };
@@ -155,6 +164,25 @@ for (const b of document.querySelectorAll(".pad button")) {
     render();
     try { navigator.vibrate?.(30); } catch {}
     flash(`${st.teams[e.team]} ${e.made ? "made" : "missed"} · ${fmt(e.t_s)}`);
+  };
+}
+
+for (const b of document.querySelectorAll(".fouls button")) {
+  b.onclick = () => {
+    if (!st.sync_wall) return;
+    const e = {
+      event_type: "foul",
+      t_s: Math.round(now() * 10) / 10,
+      team: b.dataset.team,
+      player: $("player").value.trim() || null,
+      logged_at: new Date().toISOString(),
+    };
+    st.events.push(e);
+    $("player").value = "";
+    save();
+    render();
+    try { navigator.vibrate?.(30); } catch {}
+    flash(`${st.teams[e.team]} foul · ${fmt(e.t_s)}`);
   };
 }
 

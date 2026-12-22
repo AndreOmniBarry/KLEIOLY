@@ -163,19 +163,19 @@ def _others(game: Game, keys: list[str]) -> str:
             continue
         body += (
             f"<tr><td>{escape(_team_name(game, k))}</td><td>{c['reb']} ({c['oreb']} off, {c['dreb']} def)</td>"
-            f"<td>{c['ast']}</td><td>{c['stl']}</td><td>{c['tov']}</td></tr>"
+            f"<td>{c['ast']}</td><td>{c['stl']}</td><td>{c['tov']}</td><td>{c['pf']}</td></tr>"
         )
     pending = sum(not o.reviewed for o in game.others)
     note = (
-        f"{pending} of {len(game.others)} are automatic estimates not yet checked by a person."
+        f"{pending} of {len(game.others)} are automatic estimates not yet checked by a person. "
+        "They come from who holds the ball, frame by frame, and are less reliable than shots."
         if pending
-        else "All checked by a person."
+        else "All logged or checked by a person."
     )
     return (
-        "<h3>Rebounds, assists, steals, turnovers</h3><div class='scroll'><table><thead><tr><th>Team</th>"
-        "<th>Rebounds</th><th>Assists</th><th>Steals</th><th>Turnovers</th></tr></thead>"
-        f"<tbody>{body}</tbody></table></div><p class='note'>{escape(note)} They come from who holds "
-        "the ball, frame by frame, and are less reliable than shots.</p>"
+        "<h3>Rebounds, assists, steals, turnovers, fouls</h3><div class='scroll'><table><thead><tr>"
+        "<th>Team</th><th>Rebounds</th><th>Assists</th><th>Steals</th><th>Turnovers</th><th>Fouls</th>"
+        f"</tr></thead><tbody>{body}</tbody></table></div><p class='note'>{escape(note)}</p>"
     )
 
 

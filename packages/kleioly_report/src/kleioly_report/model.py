@@ -36,13 +36,13 @@ class Shot:
     """2 or 3 for a located field goal; None when unknown (and for free throws)."""
 
 
-OtherKind = Literal["rebound", "assist", "turnover", "steal"]
-OTHER_KINDS: tuple[OtherKind, ...] = ("rebound", "assist", "turnover", "steal")
+OtherKind = Literal["rebound", "assist", "turnover", "steal", "foul"]
+OTHER_KINDS: tuple[OtherKind, ...] = ("rebound", "assist", "turnover", "steal", "foul")
 
 
 @dataclass(frozen=True, slots=True)
 class Other:
-    """A non-shot event from ball control (auto only for now)."""
+    """A non-shot event: from ball control (auto) or logged by a scorer (fouls)."""
 
     t_s: float
     kind: OtherKind
@@ -66,10 +66,15 @@ def _kind(event_type: str) -> Kind | None:
 
 
 def from_scorer(doc: Mapping[str, Any]) -> Game:
-    shots = []
+    shots, others = [], []
     for e in doc.get("events", []):
+        if e.get("deleted"):
+            continue
         kind = _kind(e.get("event_type", ""))
-        if kind is None or e.get("deleted"):
+        if kind is None:
+            if e.get("event_type") in OTHER_KINDS:
+                team = str(e.get("team") or UNKNOWN_TEAM)
+                others.append(Other(float(e["t_s"]), e["event_type"], team, reviewed=True))
             continue
         shots.append(
             Shot(
@@ -81,7 +86,12 @@ def from_scorer(doc: Mapping[str, Any]) -> Game:
             )
         )
     teams = {str(k): str(v) for k, v in (doc.get("teams") or {}).items()}
-    return Game("scorer", tuple(sorted(shots, key=lambda s: s.t_s)), teams)
+    return Game(
+        "scorer",
+        tuple(sorted(shots, key=lambda s: s.t_s)),
+        teams,
+        others=tuple(sorted(others, key=lambda o: o.t_s)),
+    )
 
 
 def from_events(doc: Mapping[str, Any]) -> Game:
@@ -166,7 +176,7 @@ def team_keys(game: Game) -> list[str]:
 
 
 def other_counts(game: Game, team: str) -> dict[str, int]:
-    """Offensive/defensive/unknown rebounds, assists, steals and turnovers for one team."""
+    """Rebounds (offensive, defensive, all), assists, steals, turnovers and fouls for one team."""
     mine = [o for o in game.others if o.team == team]
     reb = [o for o in mine if o.kind == "rebound"]
     return {
@@ -176,6 +186,7 @@ def other_counts(game: Game, team: str) -> dict[str, int]:
         "ast": sum(o.kind == "assist" for o in mine),
         "stl": sum(o.kind == "steal" for o in mine),
         "tov": sum(o.kind == "turnover" for o in mine),
+        "pf": sum(o.kind == "foul" for o in mine),
     }
 
 
