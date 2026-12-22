@@ -19,11 +19,21 @@ This is a prototype. It is outside the uv workspace and outside the mypy/coverag
 
 ## Run
 - **Free GPU (recommended):** open `colab_shot_demo.ipynb` in Google Colab, select a T4 GPU, and Run all.
-- **Local CPU:** about 25× slower than real time.
+- **Local CPU:** works, but slow (several times longer than the video).
+
+`detect.py` saves progress in chunks (`OUT.parts/`, or `--work DIR`) and resumes if re-run after a
+stop. In Colab, keep the video and chunks on Google Drive so a disconnect loses nothing. Speed-ups:
+- `--fps 15` (default) analyses every 2nd frame of a 30 fps video. The ball thresholds in `analyze.py`
+  scale with the rate.
+- The rim is re-found every 2 s (`--rim-every-s`), or at once when the camera moves (corner-point
+  tracking), instead of 3 times a second. On a tripod that cuts the rim model, the slowest part, by
+  about 6x.
+- On a GPU: batches of frames (`--batch 8`), half precision, and RF-DETR's compiled predictor when
+  the installed PyTorch supports it (it falls back otherwise).
 
 ```bash
 pip install torch -r requirements.txt -e ../../packages/kleioly_schema -e ../../packages/kleioly_vision
-python detect.py VIDEO dets.json
+python detect.py VIDEO dets.json            # resumable; --fps 15 --batch 8
 python analyze.py dets.json VIDEO out.mp4 events.json --regime colour_only --teams "white tops|black tops"
 # fixed camera only: add --calibration court-calibration.json (from apps/calibrate-web)
 python -m kleioly_report events.json report.html   # also: pip install -e ../../packages/kleioly_report

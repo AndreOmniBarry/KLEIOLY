@@ -88,7 +88,8 @@ for i, f in enumerate(frames):
             prev = r
 rim = np.full((N, 4), np.nan)
 kidx = sorted(keys)
-max_gap = int(1.5 * fps)
+# Hold the rim between checks; a fixed camera is checked less often (detect.py --rim-every-s).
+max_gap = int(max(1.5, 1.25 * data.get("rim_max_gap_s", 0.0)) * fps)
 for a, b in zip(kidx, [*kidx[1:], None], strict=False):
     rim[a] = keys[a]
     if b is not None and b - a <= max_gap:
@@ -98,6 +99,7 @@ for a, b in zip(kidx, [*kidx[1:], None], strict=False):
 
 # ---------------- ball track (gated selection + short-gap interpolation) ----------------
 H = data["height"]
+PER30 = 30.0 / fps  # thresholds below were tuned at 30 analysed frames per second
 
 
 def _iou1(a: list, b: list) -> float:
@@ -108,17 +110,19 @@ def _iou1(a: list, b: list) -> float:
 
 
 # Drop static low-confidence "balls" (printed logos on the backboard/banner): a real ball in play
-# does not sit in the same image box for 6+ frames at low confidence.
+# does not sit in the same image box for about 0.2 s at low confidence.
+STATIC_W = max(2, round(6 / PER30))
+STATIC_NEED = -(-5 * 2 * STATIC_W // 12)
 for i, f in enumerate(frames):
     keep = []
     for b in f["balls"]:
         if b[4] < 0.5:
             same = sum(
                 any(_iou1(b, o) > 0.8 for o in frames[j]["balls"])
-                for j in range(max(0, i - 6), min(N, i + 7))
+                for j in range(max(0, i - STATIC_W), min(N, i + STATIC_W + 1))
                 if j != i
             )
-            if same >= 5:
+            if same >= STATIC_NEED:
                 continue
         keep.append(b)
     f["balls"] = keep
@@ -128,8 +132,8 @@ for i, f in enumerate(frames):
     cands = [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[4]) for b in f["balls"]]
     if not cands:
         continue
-    if last is not None and i - last[2] <= 10:
-        gate = 0.08 * H * (i - last[2])
+    if last is not None and i - last[2] <= max(2, round(10 / PER30)):
+        gate = 0.08 * H * PER30 * (i - last[2])
         near = [c for c in cands if np.hypot(c[0] - last[0], c[1] - last[1]) <= gate]
         cands = near or ([max(cands, key=lambda c: c[2])] if max(c[2] for c in cands) > 0.6 else [])
     if not cands:
@@ -139,7 +143,7 @@ for i, f in enumerate(frames):
     last = (best[0], best[1], i)
 seen = np.where(~np.isnan(ball[:, 0]))[0]
 for a, b in itertools.pairwise(seen):
-    if 1 < b - a <= 6:
+    if 1 < b - a <= max(2, round(6 / PER30)):
         for j in range(a + 1, b):
             w = (j - a) / (b - a)
             ball[j, :2] = (1 - w) * ball[a, :2] + w * ball[b, :2]
