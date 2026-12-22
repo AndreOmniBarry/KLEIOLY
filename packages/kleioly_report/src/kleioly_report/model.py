@@ -52,6 +52,20 @@ class Other:
 
 
 @dataclass(frozen=True, slots=True)
+class PlayerMove:
+    """Movement of one tracked player (a joined track, not a confirmed identity)."""
+
+    label: str
+    team: str
+    seconds: float
+    distance_m: float
+    avg_mps: float
+    peak_mps: float
+    sprints: int
+    heatmap: tuple[tuple[float, ...], ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class Game:
     source: Source
     shots: tuple[Shot, ...]
@@ -59,6 +73,7 @@ class Game:
     """Team key -> display name."""
     certified: bool = False
     others: tuple[Other, ...] = ()
+    players: tuple[PlayerMove, ...] = ()
 
 
 def _kind(event_type: str) -> Kind | None:
@@ -127,6 +142,19 @@ def from_events(doc: Mapping[str, Any]) -> Game:
                 value=int(value) if value in (2, 3) else None,
             )
         )
+    players = [
+        PlayerMove(
+            label=f"P{p.get('tracker_id', key)}",
+            team=str(p.get("team_side") or UNKNOWN_TEAM),
+            seconds=float(p["seconds_on_court"]),
+            distance_m=float(p["distance_m"]),
+            avg_mps=float(p["avg_speed_mps"]),
+            peak_mps=float(p["peak_speed_mps"]),
+            sprints=int(p["sprints"]),
+            heatmap=tuple(tuple(float(v) for v in row) for row in p.get("heatmap_s") or ()),
+        )
+        for key, p in (doc.get("players") or {}).items()
+    ]
     names = (doc.get("review") or {}).get("teams") or {}  # typed on the review page
     teams = {str(k): str(v) for k, v in names.items() if v}
     return Game(
@@ -135,6 +163,7 @@ def from_events(doc: Mapping[str, Any]) -> Game:
         teams,
         certified and bool(shots),
         tuple(sorted(others, key=lambda o: o.t_s)),
+        tuple(sorted(players, key=lambda p: -p.distance_m)),
     )
 
 

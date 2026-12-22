@@ -19,6 +19,8 @@ from kleioly_report.model import (
 PALETTE = ("#1240e0", "#e0571b", "#0f8a5f", "#8a2be2")
 
 CSS = """
+svg.heat{width:84px;min-width:0;height:48px;display:block;--heat:light-dark(#1240e0,#7d97ff)}
+.where{text-align:left!important}
 :root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#0a0d18);--card:light-dark(#fff,#121829);
 --ink:light-dark(#0c1020,#eef1fa);--dim:light-dark(#5a6478,#9aa3b8);--line:light-dark(#dfe4ef,#252d44);
 --brand:#1240e0;--made:#0f8a5f;--miss:#c4381c}
@@ -179,6 +181,50 @@ def _others(game: Game, keys: list[str]) -> str:
     )
 
 
+def _heat(grid: tuple[tuple[float, ...], ...]) -> str:
+    """Small court with time spent per cell (darker = longer). Rows are drawn far side on top."""
+    top = max((v for row in grid for v in row), default=0.0)
+    if not grid or top <= 0:
+        return ""
+    rows, cols = len(grid), len(grid[0])
+    cells = "".join(
+        f"<rect x='{c}' y='{rows - 1 - r}' width='1' height='1' fill='var(--heat)' "
+        f"fill-opacity='{0.08 + 0.92 * v / top:.2f}'/>"
+        for r, row in enumerate(grid)
+        for c, v in enumerate(row)
+        if v > 0
+    )
+    return (
+        f"<svg class='heat' viewBox='0 0 {cols} {rows}' role='img' aria-label='where this player spent time'>"
+        f"<rect width='{cols}' height='{rows}' fill='none' stroke='var(--line)' stroke-width='0.15'/>"
+        f"<line x1='{cols / 2}' y1='0' x2='{cols / 2}' y2='{rows}' stroke='var(--line)' stroke-width='0.1'/>"
+        f"{cells}</svg>"
+    )
+
+
+def _movement(game: Game) -> str:
+    if not game.players:
+        return ""
+    body = "".join(
+        f"<tr><td>{escape(p.label)}</td><td class='where'>{_heat(p.heatmap)}</td>"
+        f"<td>{p.distance_m:.0f}</td><td>{p.peak_mps * 3.6:.1f}</td><td>{p.sprints}</td>"
+        f"<td>{p.seconds / 60:.1f}</td><td>{p.avg_mps * 3.6:.1f}</td>"
+        f"<td>{escape(_team_name(game, p.team))}</td></tr>"
+        for p in game.players
+    )
+    return (
+        "<h3>Player movement</h3><div class='scroll'><table><thead><tr><th>Player</th>"
+        "<th class='where'>Where on court</th><th>Distance (m)</th><th>Top km/h</th><th>Sprints</th>"
+        "<th>Minutes seen</th><th>Avg km/h</th><th>Team</th></tr></thead>"
+        f"<tbody>{body}</tbody></table></div><p class='note'>"
+        "Automatic, not checked by a person. P numbers are tracked players: one person can still "
+        "appear as two, and two people can merge after a collision. Distance counts only what the "
+        "camera saw (short hidden stretches as a straight line), so it is a lower bound. Needs a fixed, "
+        "calibrated camera. Sprints are runs above 18 km/h for 1 s or more, a starting value we will "
+        "tune on real games.</p>"
+    )
+
+
 def render(game: Game, title: str = "Game report", subtitle: str = "") -> str:
     keys = team_keys(game) or [UNKNOWN_TEAM]
     with_points = points_known(game)
@@ -221,6 +267,7 @@ def render(game: Game, title: str = "Game report", subtitle: str = "") -> str:
         f"<h3>Shooting by 5-minute stretch</h3><div class='card'>{_windows(game)}</div>"
         f"{_shooters(game)}"
         f"{_others(game, keys)}"
+        f"{_movement(game)}"
         f"<p class='note'>{escape(note)} Auto results are estimates until reviewed; accuracy figures "
         "come only from the KLEIOLY evaluation harness.</p>"
         "</div></main></body></html>"

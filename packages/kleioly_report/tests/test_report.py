@@ -237,3 +237,39 @@ def test_scorer_fouls_in_report() -> None:
     html = render(g)
     assert "<th>Fouls</th>" in html
     assert "All logged or checked by a person." in html
+
+
+def test_player_movement_section() -> None:
+    doc = _events()
+    doc["players"] = {
+        "4": {
+            "tracker_id": 4,
+            "team_side": "A",
+            "seconds_on_court": 90.0,
+            "distance_m": 310.4,
+            "avg_speed_mps": 3.45,
+            "peak_speed_mps": 6.1,
+            "sprints": 3,
+            "glitches": 0,
+            "heatmap_s": [[0.0, 2.5], [10.0, 0.0]],
+        },
+        "9": {
+            "tracker_id": 9,
+            "team_side": None,
+            "seconds_on_court": 30.0,
+            "distance_m": 400.0,
+            "avg_speed_mps": 1.0,
+            "peak_speed_mps": 2.0,
+            "sprints": 0,
+            "heatmap_s": [],
+        },
+    }
+    g = load(doc)
+    assert [p.label for p in g.players] == ["P9", "P4"]  # most distance first
+    html = render(g)
+    assert "Player movement" in html
+    assert "<td>P4</td>" in html
+    assert "<td>310</td><td>22.0</td><td>3</td><td>1.5</td>" in html
+    assert html.count("class='heat'") == 1  # no grid for P9
+    assert "fill-opacity='1.00'" in html
+    assert "Player movement" not in render(load(_events()))

@@ -27,13 +27,17 @@ from kleioly_schema import Event
 from kleioly_vision import (
     Calibration,
     Frame,
+    Obs,
     Player,
     ShotRef,
+    chain_teams,
     controls,
     crop_descriptor,
     derive,
     locate_shot,
+    movement,
     split_teams,
+    stitch,
     track_descriptor,
 )
 
@@ -209,6 +213,58 @@ for k, f in enumerate(frames):
     xy = np.array(out_boxes, dtype=float).reshape(-1, 4)
     tracks.append(sv.Detections(xyxy=xy, tracker_id=np.array(out_ids, dtype=int)))
 
+# ---------------- team split from kit colour (doc 04; never skin tone) ----------------
+team_of: dict[int, str] = {}
+team_note = f"regime={REGIME}: team split not attempted"
+if REGIME in ("numbered", "colour_only", "pinnies"):
+    descs: dict[int, list[np.ndarray]] = {}
+    cap0 = cv2.VideoCapture(SRC)
+    idx0 = k0 = 0
+    while True:
+        ok0, im0 = cap0.read()
+        if not ok0:
+            break
+        if idx0 % data["step"] == 0:
+            if k0 % 6 == 0 and k0 < N:  # 5 samples per second is plenty for a kit colour
+                rgb = cv2.cvtColor(im0, cv2.COLOR_BGR2RGB)
+                for (x1, y1, x2, y2), tid in zip(
+                    tracks[k0].xyxy, tracks[k0].tracker_id, strict=True
+                ):
+                    crop = rgb[max(0, int(y1)) : int(y2), max(0, int(x1)) : int(x2)]
+                    if crop.shape[0] >= 40 and crop.shape[1] >= 16:
+                        descs.setdefault(int(tid), []).append(crop_descriptor(crop))
+            k0 += 1
+        idx0 += 1
+    cap0.release()
+    feats = {t: track_descriptor(d) for t, d in descs.items() if len(d) >= 3}
+    split = split_teams(REGIME, feats, TEAM_WORDS)
+    team_of = {t: a.team for t, a in split.assignments.items() if a.team}
+    team_note = f"regime={REGIME}: {len(team_of)}/{len(feats)} tracks assigned"
+print(team_note)
+
+# ---------------- track joining (kleioly_vision.movement) ----------------
+SX = CAL.image_size[0] / data["width"] if CAL else 1.0  # detections are in source pixels
+SY = CAL.image_size[1] / data["height"] if CAL else 1.0
+
+
+def observations() -> list[Obs]:
+    out = []
+    for k, det in enumerate(tracks):
+        for (x1, y1, x2, y2), tid in zip(det.xyxy, det.tracker_id, strict=True):
+            fx, fy = float(x1 + x2) / 2, float(y2)
+            court = CAL.to_court(fx * SX, fy * SY) if CAL else None
+            out.append(Obs(k, int(tid), (fx, fy), float(y2 - y1), court))
+    return out
+
+
+root = stitch(observations(), fps, team_of)
+n_before, n_after = len(root), len(set(root.values()))
+for det in tracks:
+    if len(det):
+        det.tracker_id = np.array([root.get(int(t), int(t)) for t in det.tracker_id], dtype=int)
+team_of = chain_teams(root, team_of)
+print(f"track joining: {n_before} tracks -> {n_after} players")
+
 # ---------------- shot events ----------------
 
 
@@ -293,35 +349,6 @@ while i < N:
         i = s.end + cooldown
         continue
     i += 1
-
-# ---------------- team split from kit colour (doc 04; never skin tone) ----------------
-team_of: dict[int, str] = {}
-team_note = f"regime={REGIME}: team split not attempted"
-if REGIME in ("numbered", "colour_only", "pinnies"):
-    descs: dict[int, list[np.ndarray]] = {}
-    cap0 = cv2.VideoCapture(SRC)
-    idx0 = k0 = 0
-    while True:
-        ok0, im0 = cap0.read()
-        if not ok0:
-            break
-        if idx0 % data["step"] == 0:
-            if k0 % 6 == 0 and k0 < N:  # 5 samples per second is plenty for a kit colour
-                rgb = cv2.cvtColor(im0, cv2.COLOR_BGR2RGB)
-                for (x1, y1, x2, y2), tid in zip(
-                    tracks[k0].xyxy, tracks[k0].tracker_id, strict=True
-                ):
-                    crop = rgb[max(0, int(y1)) : int(y2), max(0, int(x1)) : int(x2)]
-                    if crop.shape[0] >= 40 and crop.shape[1] >= 16:
-                        descs.setdefault(int(tid), []).append(crop_descriptor(crop))
-            k0 += 1
-        idx0 += 1
-    cap0.release()
-    feats = {t: track_descriptor(d) for t, d in descs.items() if len(d) >= 3}
-    split = split_teams(REGIME, feats, TEAM_WORDS)
-    team_of = {t: a.team for t, a in split.assignments.items() if a.team}
-    team_note = f"regime={REGIME}: {len(team_of)}/{len(feats)} tracks assigned"
-print(team_note)
 
 # ---------------- events in the KLEIOLY schema ----------------
 game_id, session_id = uuid.uuid4(), uuid.uuid4()
@@ -439,12 +466,41 @@ print(
     f"possession: {len(spells)} control spells, "
     + ", ".join(f"{v} {k}s" for k, v in counts.items())
 )
+# ---------------- movement per player (calibrated fixed camera only) ----------------
+players_out: dict[str, dict] = {}
+if CAL:
+    moves = movement(observations(), fps, {}, RULES.court.length_m.value, RULES.court.width_m.value)
+    for pid, mv in sorted(moves.items(), key=lambda kv: -kv[1].distance_m):
+        if mv.seconds_on_court < 10:  # too little to say anything
+            continue
+        players_out[str(pid)] = {
+            "tracker_id": pid,
+            "team_side": team_of.get(pid),
+            "seconds_on_court": round(mv.seconds_on_court, 1),
+            "distance_m": round(mv.distance_m, 1),
+            "avg_speed_mps": round(mv.avg_speed_mps, 2),
+            "peak_speed_mps": round(mv.peak_speed_mps, 2),
+            "sprints": mv.sprints,
+            "glitches": mv.glitches,
+            "heatmap_s": [[round(v, 1) for v in row] for row in mv.heatmap],
+        }
+    print(f"movement: {len(players_out)} players with 10 s or more on court")
+
 with open(OUT_EVENTS, "w") as _fh:
     json.dump(
         {
             "video_start": t0.isoformat(),
             "shots": [s.__dict__ for s in shots],
             "events": [e for _, e in events],
+            **(
+                {
+                    "players": players_out,
+                    "players_note": "tracked players (P = track after joining), not confirmed "
+                    "identities; movement from a calibrated fixed camera; auto, unreviewed",
+                }
+                if players_out
+                else {}
+            ),
         },
         _fh,
         indent=1,

@@ -55,10 +55,22 @@ Turnovers, steals and assists need teams, so `mixed` and `shirts_skins` games ge
 The time limits (pass up to 1.5 s, shot within 3 s of the catch, steal within 1 s) are heuristics
 to tune on reviewed games. The review page checks shots only for now.
 
+Track joining (`kleioly_vision.movement.stitch`) runs right after the team split: when a track
+ends and another starts within 3 s, close enough to run there (9 m/s in court metres when
+calibrated, else 5 body heights per second) and not on the other team, they become one player.
+Best matches go first, one successor per track. With a calibration, each joined player also gets
+movement in `events.json` under `players`, shown in the report: distance, top and average speed,
+sprints, minutes seen and a court heatmap. Positions are averaged over 0.5 s with a 25 cm dead band
+so a player standing still adds no distance. Steps faster than 9 m/s are dropped as glitches, and
+gaps up to 2 s count as a straight line, so distance is a lower bound. The sprint speed (18 km/h for
+1 s) is a starting value to tune, not a published threshold. On a synthetic 30 s game: 7 broken
+tracks were joined into the 2 real players; the runner covered 122 m against 124.7 m true, with a
+top speed of 5.0 m/s (true 5.0); the standing player covered 0 m.
+
 ## Assumptions and limits
 - Handheld or edited footage cannot be calibrated, so it gets no 2/3-point decision. A fixed camera can be (apps/calibrate-web). The court questions in doc 00 §3 are still open, so the key and free-throw sizes are unverified.
 - Shot position uses the shooter's feet at the last frame they held the ball, not the release frame. Jump shots and hidden feet make it less reliable.
-- No re-identification: track ids restart at camera cuts, which can fake a pass (flagged `id_switch_risk` on assists). No jersey-number reading. No face or skin-tone signal is used.
+- Re-identification is only by time, place and team (track joining). There is no appearance model, so two same-team players who cross while hidden can swap. Track ids restart at camera cuts, which can fake a pass (flagged `id_switch_risk` on assists). No jersey-number reading. No face or skin-tone signal is used.
 - Pretrained COCO and OWLv2 weights only. Nothing has been fine-tuned yet.
 
 ## First spot check (not an accuracy claim)
