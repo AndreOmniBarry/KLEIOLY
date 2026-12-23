@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KLEIOLY consent</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0f14;--panel:#151b23;--line:#2a3340;--ink:#eef2f6;--dim:#9aa6b2;--ok:#1f9d5c;--warn:#b5402a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{font-size:24px;margin:6px 0}
+h2{font-size:18px;margin:18px 0 6px}
+p,li{color:var(--dim)}
+p{margin:0 0 8px}
+.draft{background:#3a2a0c;color:#f3d28a;border-radius:10px;padding:8px 12px;font-size:14px;margin:8px 0}
+.card{background:var(--panel);border-radius:12px;padding:12px;margin:10px 0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+label{display:block;font-size:13px;color:var(--dim);margin:8px 0 4px}
+input[type=text],input[type=date]{width:100%;font:16px system-ui;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0e131a;color:var(--ink)}
+.tick{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;color:var(--ink);margin:10px 0;font-size:15px}
+.tick input{width:24px;height:24px;margin:0}
+.tick small{display:block;color:var(--dim)}
+button{font:700 17px system-ui;min-height:48px;border-radius:12px;border:0;background:#2a3340;color:var(--ink);cursor:pointer;padding:0 14px}
+button.go{background:var(--ok)}
+button:disabled{opacity:.35}
+button:focus-visible,input:focus-visible{outline:3px solid #7cc4ff;outline-offset:2px}
+canvas{display:block;width:100%;height:140px;background:#f4f4f0;border-radius:10px;touch-action:none}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+ol{list-style:none;padding:0;margin:8px 0}
+ol li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);color:var(--ink)}
+ol li small{display:block;color:var(--dim)}
+ol li button{min-height:40px;font-size:14px;font-weight:600}
+#guardianBox[hidden]{display:none}
+#msg{min-height:22px;font-weight:600}
+#msg.bad{color:#ff9b85}
+#msg.good{color:#7fe0a8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Player consent</h1>
+  <p>Pass the phone to each player before the game. Anyone who does not agree to A must not be filmed.</p>
+  <div class="draft">Draft wording (v0.1), not yet reviewed by a lawyer. Signatures stay on this phone until you press Save.</div>
+
+  <div class="card">
+    <div class="row">
+      <div><label for="venue">Venue / court</label><input id="venue" type="text" placeholder="e.g. YMCA court 2"></div>
+      <div><label for="date">Date</label><input id="date" type="date"></div>
+    </div>
+    <label for="organiser">Organiser (who keeps these records)</label><input id="organiser" type="text">
+  </div>
+
+  <h2>What happens</h2>
+  <ul>
+    <li>This game is filmed on a phone. Software finds players, the ball and events like shots, rebounds and fouls, and makes statistics and short clips.</li>
+    <li><b>No face recognition.</b> Players are told apart by team colour and, if there is one, jersey number. Skin tone is never used.</li>
+    <li>The video is kept privately by the organiser. You can ask for your data to be deleted at any time.</li>
+  </ul>
+
+  <div class="card" id="form">
+    <label for="name">Player name</label><input id="name" type="text" autocomplete="off">
+    <label class="tick"><input id="minor" type="checkbox"><span>This player is under 18<small>A parent or guardian must sign instead.</small></span></label>
+    <div id="guardianBox" hidden><label for="guardian">Parent / guardian name</label><input id="guardian" type="text" autocomplete="off"></div>
+    <label class="tick"><input id="scopeA" type="checkbox"><span>A. Recording and team statistics (needed to be filmed)<small>My games may be recorded, and my statistics and clips shown to the organiser, coaches and team staff.</small></span></label>
+    <label class="tick"><input id="scopeD" type="checkbox"><span>D. Improving the system (optional)<small>Recordings with me may be used to train and test the software. Never sold; removed from future training if I withdraw.</small></span></label>
+    <label for="sig">Signature (finger)</label>
+    <canvas id="sig" aria-label="signature pad"></canvas>
+    <div class="btns"><button id="clearSig">Clear signature</button><button id="add" class="go">Sign and next player</button></div>
+    <p id="msg" role="status"></p>
+  </div>
+
+  <h2>Signed <span id="count"></span></h2>
+  <ol id="list"></ol>
+  <div class="btns"><button id="save" class="go">Save consent records</button><button id="reset">New game</button></div>
+  <p>Save the file to Google Drive → KLEIOLY with the video. It holds names and signatures: keep it private, and never put it in the code repository.</p>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const KEY = "kleioly.consent.v1";
+const VERSION = "consent-adult DRAFT v0.1 / consent-guardian DRAFT v0.1";
+let st;
+try { st = JSON.parse(localStorage.getItem(KEY)) || null; } catch { st = null; }
+if (!st) st = {session: {venue: "", date: new Date().toISOString().slice(0, 10), organiser: ""}, records: []};
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+for (const k of ["venue", "date", "organiser"]) {
+  $(k).value = st.session[k] || "";
+  $(k).oninput = () => { st.session[k] = $(k).value; save(); };
+}
+$("minor").onchange = () => { $("guardianBox").hidden = !$("minor").checked; };
+
+// Signature pad
+const cv = $("sig"), ctx = cv.getContext("2d");
+let drawing = false, inked = false;
+function sizePad() {
+  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+  ctx.setTransform(d, 0, 0, d, 0, 0); ctx.lineWidth = 2.5; ctx.lineCap = "round"; ctx.strokeStyle = "#111";
+  inked = false;
+}
+const pt = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+cv.addEventListener("pointerdown", e => { drawing = true; cv.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...pt(e)); });
+cv.addEventListener("pointermove", e => { if (!drawing) return; ctx.lineTo(...pt(e)); ctx.stroke(); inked = true; });
+for (const ev of ["pointerup", "pointercancel"]) cv.addEventListener(ev, () => { drawing = false; });
+$("clearSig").onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); inked = false; };
+addEventListener("resize", sizePad);
+sizePad();
+
+function say(text, good) { $("msg").textContent = text; $("msg").className = good ? "good" : "bad"; }
+
+function render() {
+  $("count").textContent = `(${st.records.length})`;
+  $("list").replaceChildren(...st.records.map((r, i) => {
+    const li = document.createElement("li"), t = document.createElement("span"), b = document.createElement("button");
+    const scopes = r.scope.map(s => s === "recording_team_stats" ? "A" : "D").join(" + ");
+    t.textContent = r.name;
+    const sm = document.createElement("small");
+    sm.textContent = `${scopes || "nothing agreed: do not film"}${r.granted_by === "guardian" ? " · signed by " + r.guardian_name : ""}`;
+    t.append(sm);
+    b.textContent = "Remove";
+    b.onclick = () => { if (confirm(`Remove ${r.name}?`)) { st.records.splice(i, 1); save(); render(); } };
+    li.append(t, b);
+    return li;
+  }));
+}
+
+$("add").onclick = () => {
+  const name = $("name").value.trim(), minor = $("minor").checked, guardian = $("guardian").value.trim();
+  if (!name) return say("Type the player's name.");
+  if (minor && !guardian) return say("Type the parent or guardian's name.");
+  if (!inked) return say(minor ? "The parent or guardian signs in the box." : "Sign in the box.");
+  const scope = [];
+  if ($("scopeA").checked) scope.push("recording_team_stats");
+  if ($("scopeD").checked) scope.push("model_training");
+  st.records.push({
+    person_id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+    name, scope,
+    granted_by: minor ? "guardian" : "self",
+    guardian_name: minor ? guardian : null,
+    method: "on_device_signature",
+    evidence_ref: cv.toDataURL("image/png"),
+    granted_at: new Date().toISOString(),
+    expires_at: null, revoked_at: null, version: VERSION,
+  });
+  save(); render();
+  for (const id of ["name", "guardian"]) $(id).value = "";
+  for (const id of ["minor", "scopeA", "scopeD"]) $(id).checked = false;
+  $("guardianBox").hidden = true;
+  $("clearSig").onclick();
+  say(scope.includes("recording_team_stats") ? `${name}: signed. Pass the phone to the next player.` : `${name} did not agree to A: do not film them.`, scope.includes("recording_team_stats"));
+  $("name").focus();
+};
+
+$("save").onclick = () => {
+  if (!st.records.length) return say("No signatures yet.");
+  const doc = {format: "kleioly-consent/1", session: st.session, saved_at: new Date().toISOString(), records: st.records};
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 1)], {type: "application/json"}));
+  a.download = `kleioly-consent-${st.session.date || "game"}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+$("reset").onclick = () => {
+  if (st.records.length && !confirm("Start a new game? Save the records first: this clears them from the phone.")) return;
+  st = {session: {venue: "", date: new Date().toISOString().slice(0, 10), organiser: st.session.organiser}, records: []};
+  for (const k of ["venue", "date", "organiser"]) $(k).value = st.session[k] || "";
+  save(); render();
+};
+render();
+</script>
+</body>
+</html>

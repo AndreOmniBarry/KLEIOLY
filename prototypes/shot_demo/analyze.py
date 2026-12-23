@@ -69,6 +69,18 @@ with open(DETS) as _fh:
 frames = data["frames"]
 fps = data["src_fps"] / data["step"]
 N = len(frames)
+if CAL:
+    _cal_aspect = CAL.image_size[0] / CAL.image_size[1]
+    _vid_aspect = data["width"] / data["height"]
+    if abs(_cal_aspect / _vid_aspect - 1) > 0.02:
+        # A phone screenshot has another shape (black bars), so every court position would be off.
+        cw, ch = CAL.image_size
+        print(
+            f"WARNING: calibration frame is {cw}x{ch} but the video is "
+            f"{data['width']}x{data['height']}: ignoring the calibration. Redo it on the "
+            "court page by opening the video itself, not a screenshot."
+        )
+        CAL = None
 
 # ---------------- rim track (keyframes -> per-frame, linear interpolation) ----------------
 

@@ -132,6 +132,16 @@ const tick = () => { $("clock").textContent = st.sync_wall ? fmt(now()) : "--:--
 tick();
 setInterval(tick, 250);
 
+// Keep the screen on while scoring (the lock drops when the page is hidden, so take it again).
+let wake = null;
+async function keepAwake() {
+  if (!st.sync_wall || wake || document.visibilityState !== "visible") return;
+  try { wake = await navigator.wakeLock?.request("screen"); wake?.addEventListener("release", () => { wake = null; }); } catch {}
+}
+document.addEventListener("visibilitychange", keepAwake);
+document.addEventListener("click", keepAwake);
+keepAwake();
+
 $("sync").onclick = () => {
   if (st.events.length && !st.events.every(e => e.deleted)) {
     flash("Log kept. Re-sync only shifts new taps");

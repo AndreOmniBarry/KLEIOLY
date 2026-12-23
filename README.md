@@ -48,6 +48,12 @@ uv run python tools/check_licenses.py
 | 12 | Standard of excellence vs ESPN, Sport Science, NBA, FIBA | [docs/phase0/12-standard-of-excellence.md](docs/phase0/12-standard-of-excellence.md) |
 | — | Architecture Decision Records | [docs/adr/](docs/adr/) |
 
+## Game day
+
+Start at **apps/** (live at https://andreomnibarry.github.io/KLEIOLY/apps/): a checklist and the
+consent, scorer, court setup, review and Colab links in order. Filming rules:
+[docs/runbooks/filming-guide.md](docs/runbooks/filming-guide.md).
+
 ## Ground rules
 
 - No placeholder logic, no fake data in production paths, no unmeasured accuracy claims.

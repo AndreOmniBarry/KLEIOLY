@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KLEIOLY game day</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0f14;--panel:#151b23;--line:#2a3340;--ink:#eef2f6;--dim:#9aa6b2;--ok:#1f9d5c;--accent:#7cc4ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:640px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{font-size:26px;margin:6px 0 2px}
+h2{font-size:18px;margin:22px 0 4px}
+p{color:var(--dim);margin:0 0 8px}
+a{color:var(--accent)}
+.apps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.apps a{display:block;background:var(--panel);border-radius:12px;padding:12px;text-decoration:none;color:var(--ink);font-weight:700}
+.apps a small{display:block;color:var(--dim);font-weight:500;font-size:13px}
+ol{list-style:none;padding:0;margin:0}
+li{background:var(--panel);border-radius:12px;margin:8px 0}
+li label{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:12px;cursor:pointer}
+li input{width:22px;height:22px;margin:2px 0 0}
+li b{display:block}
+li span{color:var(--dim);font-size:15px}
+li:has(input:checked){opacity:.5}
+.key{background:#2d4f8a33;border:1px solid #2d4f8a;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:15px}
+#progress{font-weight:700;color:var(--ok)}
+button{font:600 15px system-ui;min-height:44px;border-radius:12px;border:0;background:#2a3340;color:var(--ink);padding:0 14px;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Game day</h1>
+  <p>Everything for filming one game and getting a report. Tick each step as you go. <span id="progress"></span></p>
+
+  <div class="apps">
+    <a href="consent-web/">Consent<small>players sign first</small></a>
+    <a href="scorer-web/">Scorer<small>friend logs shots and fouls</small></a>
+    <a href="calibrate-web/">Court setup<small>after the game, from the video</small></a>
+    <a href="review-web/">Review<small>check shots, export</small></a>
+    <a href="https://colab.research.google.com/github/AndreOmniBarry/KLEIOLY/blob/claude/intelligent-feynman-nuvc8j/prototypes/shot_demo/colab_shot_demo.ipynb">Colab<small>process the video</small></a>
+    <a href="pitch/">Coach pitch<small>what KLEIOLY is</small></a>
+  </div>
+
+  <div class="key"><b>Three rules:</b> the phone never moves once recording starts · nobody is filmed without signing · the scorer's Team A is the first colour you type in Colab.</div>
+
+  <h2>Night before</h2>
+  <ol data-part="before">
+    <li><label><input type="checkbox"><div><b>Charge</b><span>Both phones to 100%. Bring a power bank and the tripod.</span></div></label></li>
+    <li><label><input type="checkbox"><div><b>iPhone camera settings</b><span>Settings → Camera → Formats: <b>Most Compatible</b>. Record Video: <b>1080p at 30 fps</b>. <b>HDR Video off</b>. At least 15 GB free.</span></div></label></li>
+    <li><label><input type="checkbox"><div><b>Google Drive</b><span>Make a folder named <b>KLEIOLY</b> in My Drive. Install the Google Drive app on the iPhone and sign in.</span></div></label></li>
+    <li><label><input type="checkbox"><div><b>Scorer's phone</b><span>Open the Scorer link, then Share → Add to Home Screen. Type the two team colours (Team A first).</span></div></label></li>
+  </ol>
+
+  <h2>At the court</h2>
+  <ol data-part="court">
+    <li><label><input type="checkbox"><div><b>1. Consent</b><span>Open Consent. Each player types their name, ticks A (and D if they agree), and signs. Under-18s: a parent signs. Press Save and put the file in Drive → KLEIOLY.</span></div></label></li>
+    <li><label><input type="checkbox"><div><b>2. Tripod</b><span>At half court, 2 to 4 m back from the sideline, as high as possible. Landscape. Whole court and both rims in view, with space above the rims.</span></div></label></li>
+    <li><label><input type="checkbox"><div><b>3. Lock it</b><span>In the Camera app (Video), press and hold on the court until <b>AE/AF LOCK</b> shows. No zoom. Don't touch the phone after this.</span></div></label></li>
+    <li><label><input type="checkbox"><div><b>4. Record and sync</b><span>Press record. At the same moment, the scorer taps <b>"Tap when the video starts recording"</b>. Wait 10 s before tip-off.</span></div></label></li>
+    <li><label><input type="checkbox"><div><b>5. Play</b><span>The scorer taps every shot (made or missed) the moment it ends, and every foul on the team that fouled. Mistakes: Undo. Record 10 to 15 minutes, one continuous take.</span></div></label></li>
+    <li><label><input type="checkbox"><div><b>6. Stop</b><span>Stop recording. Scorer: <b>Save log</b> and put it in Drive → KLEIOLY.</span></div></label></li>
+  </ol>
+
+  <h2>After the game</h2>
+  <ol data-part="after">
+    <li><label><input type="checkbox"><div><b>7. Upload the video</b><span>On Wi-Fi: Drive app → + → Upload → the game video, into KLEIOLY. Wait until it finishes.</span></div></label></li>
+    <li><label><input type="checkbox"><div><b>8. Court setup</b><span>Open Court setup, choose the <b>game video</b> (not a screenshot). Slide to a frame where lines are clear. Tap 6 or more landmarks until it says "Good fit". Save, then put the file in Drive → KLEIOLY.</span></div></label></li>
+    <li><label><input type="checkbox"><div><b>9. Colab</b><span>On a computer: open the Colab link, Runtime → Change runtime type → T4 GPU. Type the team colours (Team A first), then Runtime → Run all. The "Find the files" step must show the video, court setup, scorer log and consent. Detection prints the time left; leave the tab open until it finishes.</span></div></label></li>
+    <li><label><input type="checkbox"><div><b>10. Review</b><span>Open Review with <b>kleioly_demo.mp4</b> and <b>events.json</b> from Drive. Check each shot: made or missed, team, 2/3. Export, put events-reviewed.json in Drive → KLEIOLY, and run the last Colab cell for the final report and accuracy.</span></div></label></li>
+  </ol>
+
+  <h2>If something goes wrong</h2>
+  <p>The phone moved: say so in the notes. Shots are still found, but skip court setup for that game. Colab disconnected: reconnect and Run all again; it carries on. The video won't open on the court page: use the MacBook's Safari with the file from Drive. The Colab link fails: in Colab, File → Open notebook → GitHub, paste the repository link, pick the branch, and open <i>prototypes/shot_demo/colab_shot_demo.ipynb</i>.</p>
+  <button id="clear">Untick everything</button>
+</div>
+<script>
+"use strict";
+const KEY = "kleioly.gameday.v1";
+const boxes = [...document.querySelectorAll("li input")];
+let saved = [];
+try { saved = JSON.parse(localStorage.getItem(KEY)) || []; } catch {}
+const show = () => {
+  const n = boxes.filter(b => b.checked).length;
+  document.getElementById("progress").textContent = n ? `${n} of ${boxes.length} done.` : "";
+};
+boxes.forEach((b, i) => {
+  b.checked = !!saved[i];
+  b.onchange = () => { try { localStorage.setItem(KEY, JSON.stringify(boxes.map(x => x.checked))); } catch {} show(); };
+});
+document.getElementById("clear").onclick = () => { boxes.forEach(b => { b.checked = false; }); try { localStorage.removeItem(KEY); } catch {} show(); };
+show();
+</script>
+</body>
+</html>
